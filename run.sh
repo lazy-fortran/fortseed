@@ -21,11 +21,11 @@ translate() { # SOURCE PROGRAM, errors go to PROGRAM.error
     case $1 in
     *.a1) run "$build/a1" < "$1" > "$2" 2> "$2.error" ;;
     *.a2) run "$build/a2" < "$1" > "$2" 2> "$2.error" ;;
-    */f0/*) run "$build/f0" < "$1" > "$2.a2" 2> "$2.error" &&
+    */f[01]/*) run "$build/$(basename "$(dirname "$1")")" < "$1" > "$2.a2" 2> "$2.error" &&
             cat "$2.a2" chain/runtime.a2 | run "$build/a2" > "$2" 2>> "$2.error" ;;
     esac
 }
-for source in "$here"/a1/*.a1 "$here"/a2/*.a2 "$here"/f0/*.f90; do
+for source in "$here"/a1/*.a1 "$here"/a2/*.a2 "$here"/f[01]/*.f90; do
     base=${source%.*}
     name=$(basename "$(dirname "$source")")/$(basename "$base")
     program=$work/$(echo "$name" | tr / _)
