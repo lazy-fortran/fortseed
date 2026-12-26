@@ -1,0 +1,32 @@
+! prints the numbers 5 to 0, then the input in reverse order
+copy t6 t0        ! table of operations
+set t1 35
+:count
+copy t0 t1
+load64 t2 t6 8
+call_address t2
+add_number t1 ffffffff
+jump_is_not t1 2f count
+set t0 1000       ! memory for the input
+load64 t2 t6 18
+call_address t2
+copy t5 t0        ! start of the input
+copy t4 t0        ! next character
+:read
+load64 t2 t6 0
+call_address t2
+jump_is t0 ffffffff back
+store8 t0 t4 0
+add_number t4 1
+jump read
+:back
+jump_equal t4 t5 end
+add_number t4 ffffffff
+load8 t0 t4 0
+load64 t2 t6 8
+call_address t2
+jump back
+:end
+set t0 3          ! status 3
+load64 t2 t6 20
+call_address t2

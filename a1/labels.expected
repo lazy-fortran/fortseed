@@ -1,0 +1,5 @@
+01 02
+08 00 00 00   ! end = 0e, minus 06
+f6 ff ff ff   ! start = 00, minus 0a
+f8 ff ff ff   ! end_of_file = 06, minus 0e
+ff

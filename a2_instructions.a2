@@ -1,0 +1,48 @@
+! Every instruction of A2. The file a2_instructions.s says the same for GNU as
+set t0 123456789abcdef0
+set t7 5
+copy t1 t6
+add t2 t5
+add_number t3 fffffff8
+subtract t4 t1
+multiply t5 t2
+divide t6 t3
+remainder t0 t4
+and t1 t7
+or t7 t1
+xor t2 t3
+shift_left t3 t4
+shift_right t4 t3
+extend32 t5
+equal t6 t1
+less t1 t6
+less_equal t2 t7
+load8 t1 t4 10
+load32 t4 t5 fffffff0
+load64 t5 t1 12345678
+store8 t2 t4 10
+store32 t4 t0 20
+store64 t7 t5 fffffff8
+call_address t3
+jump_address t4
+return
+push t5
+pop t2
+stack_to t6
+stack_from t1
+reserve 1234
+drop 40
+f4
+zeros 4
+"!:" ! comment
+:here
+address t3 here
+jump here
+jump_equal t1 t2 here
+jump_not_equal t3 t4 there
+jump_less t5 t6 here
+jump_less_equal t7 t0 there
+jump_is t0 21 here
+jump_is_not t6 ffffffff there
+call there
+:there

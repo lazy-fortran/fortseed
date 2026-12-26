@@ -1,0 +1,9 @@
+! names before and behind their use, a name that is the start of another one
+:start
+01 02   ! two bytes
+>end
+:end_of_file
+>start
+>end_of_file
+:end
+ff
