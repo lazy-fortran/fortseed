@@ -110,6 +110,20 @@ drop 8
 return
 :x_clear                      ! from t0 to t3
 set t5 0
+:clear_blocks                 ! 8 words at once
+copy t4 t0
+add_number t4 40
+jump_less t3 t4 clear_words
+store64 t5 t0 0
+store64 t5 t0 8
+store64 t5 t0 10
+store64 t5 t0 18
+store64 t5 t0 20
+store64 t5 t0 28
+store64 t5 t0 30
+store64 t5 t0 38
+copy t0 t4
+jump clear_blocks
 :clear_words
 copy t4 t0
 add_number t4 8
