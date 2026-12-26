@@ -1264,7 +1264,7 @@ call choose
 "exit" 00 >exit_statement
 "cycle" 00 >cycle_statement
 "stop" 00 >stop_statement
-00
+00                            ! none of them: it is an assignment
 
 :assignment
 call find
@@ -1364,7 +1364,7 @@ call is_name
 "then" 00
 jump_is t0 1 if_block
 call simple_statement
-pop t1
+pop t1                        ! the text continues in emit_label, which ends this statement
 :emit_label                   ! t1 = label
 call emit
 ":l%;" 00
