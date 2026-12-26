@@ -1,0 +1,54 @@
+! Seed for RISC-V with 64 bits: translates pairs of hexadecimal digits to bytes, as chain/x86_64/seed.hex.
+! Status 1 for anything else.
+!
+! x18 = argument and result of the operations, x8 = their table, x9 = first digit times 16
+13 04 09 00                   ! 0000  addi x8, x18, 0              table of operations
+! next:
+83 32 04 00                   ! 0004  ld x5, 0(x8)                 read a byte
+ef 00 40 08                   ! 0008  jal x1, do                   .
+63 4c 09 06                   ! 000c  blt x18, x0, finish          end of the input?
+13 03 00 02                   ! 0010  addi x6, x0, 0x20            space, tab or end of line?
+e3 58 23 ff                   ! 0014  bge x6, x18, next            .
+13 03 10 02                   ! 0018  addi x6, x0, 0x21            exclamation mark?
+63 04 69 02                   ! 001c  beq x18, x6, comment         .
+ef 00 c0 03                   ! 0020  jal x1, digit                first digit
+93 14 49 00                   ! 0024  slli x9, x18, 4              keep it
+83 32 04 00                   ! 0028  ld x5, 0(x8)                 second digit
+ef 00 00 06                   ! 002c  jal x1, do                   .
+ef 00 c0 02                   ! 0030  jal x1, digit                .
+33 69 99 00                   ! 0034  or x18, x18, x9              the byte
+83 32 84 00                   ! 0038  ld x5, 8(x8)                 write it
+ef 00 00 05                   ! 003c  jal x1, do                   .
+6f f0 5f fc                   ! 0040  jal x0, next                 .
+
+! comment:
+83 32 04 00                   ! 0044  ld x5, 0(x8)                 read a byte
+ef 00 40 04                   ! 0048  jal x1, do                   .
+63 4c 09 02                   ! 004c  blt x18, x0, finish          end of the input?
+13 03 a0 00                   ! 0050  addi x6, x0, 10              end of the line?
+e3 18 69 fe                   ! 0054  bne x18, x6, comment         .
+6f f0 df fa                   ! 0058  jal x0, next                 .
+
+! digit: x18 = character -> value
+13 09 09 fd                   ! 005c  addi x18, x18, -0x30         0 to 9?
+13 03 90 00                   ! 0060  addi x6, x0, 9               .
+63 7a 23 01                   ! 0064  bgeu x6, x18, digit_done     .
+13 09 f9 fc                   ! 0068  addi x18, x18, -0x31         a to f?
+13 03 50 00                   ! 006c  addi x6, x0, 5               .
+63 66 23 01                   ! 0070  bltu x6, x18, error          .
+13 09 a9 00                   ! 0074  addi x18, x18, 10            .
+! digit_done:
+67 80 00 00                   ! 0078  jalr x0, 0(x1)               return
+
+! error:
+13 09 10 00                   ! 007c  addi x18, x0, 1              status 1
+6f 00 80 00                   ! 0080  jal x0, stop                 .
+! finish:
+13 09 00 00                   ! 0084  addi x18, x0, 0              status 0
+! stop:
+83 32 04 02                   ! 0088  ld x5, 32(x8)                stop, does not return
+
+! do: calls the operation at x5. It expects its return address on the stack
+13 01 81 ff                   ! 008c  addi x2, x2, -8              .
+23 30 11 00                   ! 0090  sd x1, 0(x2)                 .
+67 80 02 00                   ! 0094  jalr x0, 0(x5)               .

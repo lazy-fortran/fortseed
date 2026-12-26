@@ -1,0 +1,186 @@
+! A1 for RISC-V with 64 bits: hexadecimal bytes with labels, as chain/x86_64/a1.hex. The difference:
+!
+!   >name        the last 3 bytes of a jump to the name. The first one stands before it: 6f jumps, ef calls
+!
+! x8 = table of operations   x26 = next character   x27 = pass, 0 or 1   x9 = position in the output
+! x24 = text   x25 = names: address of the text, position, 16 bytes each, ends with 0
+! The operations keep x8, x9 and x19 to x27, their argument and result is x18.
+13 04 09 00                   ! 0000  addi x8, x18, 0              table of operations
+37 09 00 04                   ! 0004  lui x18, 0x4000              memory: 64 MB for the text
+83 32 84 01                   ! 0008  ld x5, 24(x8)                .
+ef 00 40 05                   ! 000c  jal x1, do                   .
+13 0c 09 00                   ! 0010  addi x24, x18, 0             .
+37 09 00 01                   ! 0014  lui x18, 0x1000              memory: names
+83 32 84 01                   ! 0018  ld x5, 24(x8)                .
+ef 00 40 04                   ! 001c  jal x1, do                   .
+93 0c 09 00                   ! 0020  addi x25, x18, 0             .
+13 0d 0c 00                   ! 0024  addi x26, x24, 0             read the whole text
+! read:
+83 32 04 00                   ! 0028  ld x5, 0(x8)                 .
+ef 00 40 03                   ! 002c  jal x1, do                   .
+63 48 09 00                   ! 0030  blt x18, x0, read_done       end?
+23 00 2d 01                   ! 0034  sb x18, 0(x26)               .
+13 0d 1d 00                   ! 0038  addi x26, x26, 1             .
+6f f0 df fe                   ! 003c  jal x0, read                 .
+! read_done: the text ends with an end of line and a zero
+93 02 a0 00                   ! 0040  addi x5, x0, 10              .
+23 00 5d 00                   ! 0044  sb x5, 0(x26)                .
+
+93 0d 00 00                   ! 0048  addi x27, x0, 0              first pass
+ef 00 00 02                   ! 004c  jal x1, pass                 .
+93 0d 10 00                   ! 0050  addi x27, x0, 1              second pass
+ef 00 80 01                   ! 0054  jal x1, pass                 .
+13 09 00 00                   ! 0058  addi x18, x0, 0              status 0
+83 32 04 02                   ! 005c  ld x5, 32(x8)                stop
+
+! do: calls the operation at x5, which expects its return address on the stack
+13 01 81 ff                   ! 0060  addi x2, x2, -8              .
+23 30 11 00                   ! 0064  sd x1, 0(x2)                 .
+67 80 02 00                   ! 0068  jalr x0, 0(x5)               .
+
+! pass:
+13 01 81 ff                   ! 006c  addi x2, x2, -8              .
+23 30 11 00                   ! 0070  sd x1, 0(x2)                 .
+13 0d 0c 00                   ! 0074  addi x26, x24, 0             start of the text
+93 04 00 00                   ! 0078  addi x9, x0, 0               start of the output
+! next:
+03 45 0d 00                   ! 007c  lbu x10, 0(x26)              next character
+63 02 05 06                   ! 0080  beq x10, x0, pass_end        end of the text?
+13 03 00 02                   ! 0084  addi x6, x0, 0x20            space, tab, end of line?
+63 50 a3 04                   ! 0088  bge x6, x10, skip            .
+13 03 10 02                   ! 008c  addi x6, x0, 0x21            exclamation mark?
+63 00 65 04                   ! 0090  beq x10, x6, comment         .
+13 03 a0 03                   ! 0094  addi x6, x0, 0x3a            colon?
+63 04 65 08                   ! 0098  beq x10, x6, define          .
+13 03 e0 03                   ! 009c  addi x6, x0, 0x3e            greater than?
+63 02 65 0a                   ! 00a0  beq x10, x6, distance        .
+ef 00 c0 05                   ! 00a4  jal x1, digit                first digit
+93 15 45 00                   ! 00a8  slli x11, x10, 4             .
+13 0d 1d 00                   ! 00ac  addi x26, x26, 1             .
+03 45 0d 00                   ! 00b0  lbu x10, 0(x26)              second digit
+ef 00 c0 04                   ! 00b4  jal x1, digit                .
+33 69 b5 00                   ! 00b8  or x18, x10, x11             the byte
+13 0d 1d 00                   ! 00bc  addi x26, x26, 1             .
+ef 00 00 03                   ! 00c0  jal x1, write                .
+6f f0 9f fb                   ! 00c4  jal x0, next                 .
+! skip:
+13 0d 1d 00                   ! 00c8  addi x26, x26, 1             .
+6f f0 1f fb                   ! 00cc  jal x0, next                 .
+! comment:
+13 0d 1d 00                   ! 00d0  addi x26, x26, 1             .
+03 45 0d 00                   ! 00d4  lbu x10, 0(x26)              .
+13 03 a0 00                   ! 00d8  addi x6, x0, 10              end of the line?
+e3 1a 65 fe                   ! 00dc  bne x10, x6, comment         .
+6f f0 df f9                   ! 00e0  jal x0, next                 .
+! pass_end:
+83 30 01 00                   ! 00e4  ld x1, 0(x2)                 .
+13 01 81 00                   ! 00e8  addi x2, x2, 8               .
+! return:
+67 80 00 00                   ! 00ec  jalr x0, 0(x1)               .
+
+! write: x18 = byte, written in the second pass only
+93 84 14 00                   ! 00f0  addi x9, x9, 1               position
+e3 8c 0d fe                   ! 00f4  beq x27, x0, return          first pass?
+83 32 84 00                   ! 00f8  ld x5, 8(x8)                 write
+6f f0 5f f6                   ! 00fc  jal x0, do                   it returns to the caller
+
+! digit: x10 = character -> value
+13 05 05 fd                   ! 0100  addi x10, x10, -0x30         0 to 9?
+13 03 90 00                   ! 0104  addi x6, x0, 9               .
+e3 72 a3 fe                   ! 0108  bgeu x6, x10, return         .
+13 05 f5 fc                   ! 010c  addi x10, x10, -0x31         a to f?
+13 03 50 00                   ! 0110  addi x6, x0, 5               .
+63 66 a3 10                   ! 0114  bltu x6, x10, error          .
+13 05 a5 00                   ! 0118  addi x10, x10, 10            .
+67 80 00 00                   ! 011c  jalr x0, 0(x1)               .
+
+! define: note name and position in the first pass
+13 0d 1d 00                   ! 0120  addi x26, x26, 1             start of the name
+63 9c 0d 00                   ! 0124  bne x27, x0, define_end      second pass?
+ef 00 c0 0b                   ! 0128  jal x1, find                 known already?
+83 32 06 00                   ! 012c  ld x5, 0(x12)                .
+63 98 02 0e                   ! 0130  bne x5, x0, error            .
+23 30 a6 01                   ! 0134  sd x26, 0(x12)               note it
+23 34 96 00                   ! 0138  sd x9, 8(x12)                .
+! define_end:
+ef 00 40 09                   ! 013c  jal x1, name_end             .
+6f f0 df f3                   ! 0140  jal x0, next                 .
+
+! distance: the last 3 bytes of a jump
+13 0d 1d 00                   ! 0144  addi x26, x26, 1             start of the name
+63 96 0d 00                   ! 0148  bne x27, x0, distance_write  .
+93 84 34 00                   ! 014c  addi x9, x9, 3               first pass: length only
+6f f0 df fe                   ! 0150  jal x0, define_end           .
+! distance_write:
+ef 00 00 09                   ! 0154  jal x1, find                 .
+83 32 06 00                   ! 0158  ld x5, 0(x12)                unknown?
+63 82 02 0c                   ! 015c  beq x5, x0, error            .
+03 35 86 00                   ! 0160  ld x10, 8(x12)               position of the name
+33 05 95 40                   ! 0164  sub x10, x10, x9             minus the position of the jump, which began one byte before
+13 05 15 00                   ! 0168  addi x10, x10, 1             .
+93 52 45 41                   ! 016c  srai x5, x10, 20             between -100000 and fffff?
+93 82 12 00                   ! 0170  addi x5, x5, 1               .
+13 03 10 00                   ! 0174  addi x6, x0, 1               .
+63 64 53 0a                   ! 0178  bltu x6, x5, error           .
+b7 fa 0f 00                   ! 017c  lui x21, 0xff                bits 12 to 19 of the distance stay in place
+b3 fa aa 00                   ! 0180  and x21, x21, x10            .
+93 12 55 03                   ! 0184  slli x5, x10, 53             bits 1 to 10 become 21 to 30
+93 d2 62 03                   ! 0188  srli x5, x5, 54              .
+93 92 52 01                   ! 018c  slli x5, x5, 21              .
+b3 ea 5a 00                   ! 0190  or x21, x21, x5              .
+93 12 45 03                   ! 0194  slli x5, x10, 52             bit 11 becomes 20
+93 d2 f2 03                   ! 0198  srli x5, x5, 63              .
+93 92 42 01                   ! 019c  slli x5, x5, 20              .
+b3 ea 5a 00                   ! 01a0  or x21, x21, x5              .
+93 12 b5 02                   ! 01a4  slli x5, x10, 43             bit 20 becomes 31
+93 d2 f2 03                   ! 01a8  srli x5, x5, 63              .
+93 92 f2 01                   ! 01ac  slli x5, x5, 31              .
+b3 ea 5a 00                   ! 01b0  or x21, x21, x5              .
+13 0b 30 00                   ! 01b4  addi x22, x0, 3              three bytes, the lowest first
+! distance_byte:
+93 da 8a 00                   ! 01b8  srli x21, x21, 8             .
+13 f9 fa 0f                   ! 01bc  andi x18, x21, 0xff          .
+ef f0 1f f3                   ! 01c0  jal x1, write                .
+13 0b fb ff                   ! 01c4  addi x22, x22, -1            .
+e3 18 0b fe                   ! 01c8  bne x22, x0, distance_byte   .
+6f f0 1f f7                   ! 01cc  jal x0, define_end           .
+
+! name_end: x26 = behind the name
+03 45 0d 00                   ! 01d0  lbu x10, 0(x26)              .
+13 03 00 02                   ! 01d4  addi x6, x0, 0x20            .
+e3 5a a3 f0                   ! 01d8  bge x6, x10, return          .
+13 0d 1d 00                   ! 01dc  addi x26, x26, 1             .
+6f f0 1f ff                   ! 01e0  jal x0, name_end             .
+
+! find: x12 = entry of the name at x26, or the first free one
+13 86 0c 00                   ! 01e4  addi x12, x25, 0             first entry
+! find_entry:
+83 36 06 00                   ! 01e8  ld x13, 0(x12)               name of the entry
+e3 80 06 f0                   ! 01ec  beq x13, x0, return          free?
+13 07 0d 00                   ! 01f0  addi x14, x26, 0             .
+! find_character:
+03 45 07 00                   ! 01f4  lbu x10, 0(x14)              character of the name
+83 c5 06 00                   ! 01f8  lbu x11, 0(x13)              character of the entry
+13 03 00 02                   ! 01fc  addi x6, x0, 0x20            end of the name?
+63 5a a3 00                   ! 0200  bge x6, x10, find_end        .
+63 1a b5 00                   ! 0204  bne x10, x11, find_next      same character?
+93 86 16 00                   ! 0208  addi x13, x13, 1             .
+13 07 17 00                   ! 020c  addi x14, x14, 1             .
+6f f0 5f fe                   ! 0210  jal x0, find_character       .
+! find_end:
+e3 5c b3 ec                   ! 0214  bge x6, x11, return          end of the entry, too?
+! find_next:
+13 06 06 01                   ! 0218  addi x12, x12, 16            .
+6f f0 df fc                   ! 021c  jal x0, find_entry           .
+
+! error: show the rest of the line
+03 49 0d 00                   ! 0220  lbu x18, 0(x26)              .
+13 0d 1d 00                   ! 0224  addi x26, x26, 1             .
+93 0a 09 00                   ! 0228  addi x21, x18, 0             .
+83 32 04 01                   ! 022c  ld x5, 16(x8)                write error byte
+ef f0 1f e3                   ! 0230  jal x1, do                   .
+13 03 a0 00                   ! 0234  addi x6, x0, 10              end of the line?
+e3 94 6a fe                   ! 0238  bne x21, x6, error           .
+13 09 10 00                   ! 023c  addi x18, x0, 1              status 1
+83 32 04 02                   ! 0240  ld x5, 32(x8)                stop, does not return
+ef f0 df e1                   ! 0244  jal x1, do                   .

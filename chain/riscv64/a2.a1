@@ -1,0 +1,758 @@
+! A2 for RISC-V with 64 bits: assembler of the chain. The language is that of chain/x86_64/a2.a1. Differences:
+!
+! Instructions stand at multiples of 4. Zeros are therefore inserted before an instruction and before the position of a name.
+! An address that jump_address receives is rounded up to a multiple of 4. Jumps reach 1 MB in both directions.
+!
+! x8 = table of operations   x26 = next character   x27 = pass, 0 or 1   x9 = position in the output   x24 = text
+! x25 = names, found by hash: 80000 entries of address of the text and position, 16 bytes each
+! x21, x22, x23 = addresses of the operands of the present statement   x20 = place in the table of instructions
+! The operations keep x8, x9 and x19 to x27, their argument and result is x18. x1 = return address, x2 = stack.
+13 04 09 00                   ! 0000  addi x8, x18, 0              table of operations
+37 09 00 04                   ! 0004  lui x18, 0x4000              memory: 64 MB for the text
+83 32 84 01                   ! 0008  ld x5, 24(x8)                .
+ef >do                        ! 000c  jal x1, do                   .
+13 0c 09 00                   ! 0010  addi x24, x18, 0             .
+37 09 80 00                   ! 0014  lui x18, 0x800               memory: names
+83 32 84 01                   ! 0018  ld x5, 24(x8)                .
+ef >do                        ! 001c  jal x1, do                   .
+93 0c 09 00                   ! 0020  addi x25, x18, 0             .
+13 0d 0c 00                   ! 0024  addi x26, x24, 0             read the whole text
+:read
+83 32 04 00                   ! 0028  ld x5, 0(x8)                 .
+ef >do                        ! 002c  jal x1, do                   .
+63 54 09 00                   ! 0030  bge x18, x0, +8              end?
+6f >read_done                 ! 0034  jal x0, read_done            .
+23 00 2d 01                   ! 0038  sb x18, 0(x26)               .
+13 0d 1d 00                   ! 003c  addi x26, x26, 1             .
+6f >read                      ! 0040  jal x0, read                 .
+:read_done   ! the text ends with an end of line and a zero
+93 02 a0 00                   ! 0044  addi x5, x0, 10              .
+23 00 5d 00                   ! 0048  sb x5, 0(x26)                .
+
+93 0d 00 00                   ! 004c  addi x27, x0, 0              first pass
+ef >pass                      ! 0050  jal x1, pass                 .
+93 0d 10 00                   ! 0054  addi x27, x0, 1              second pass
+ef >pass                      ! 0058  jal x1, pass                 .
+13 09 00 00                   ! 005c  addi x18, x0, 0              status 0
+83 32 04 02                   ! 0060  ld x5, 32(x8)                stop
+
+:do   ! calls the operation at x5, which expects its return address on the stack
+13 01 81 ff                   ! 0064  addi x2, x2, -8              .
+23 30 11 00                   ! 0068  sd x1, 0(x2)                 .
+67 80 02 00                   ! 006c  jalr x0, 0(x5)               .
+
+:pass
+13 01 81 ff                   ! 0070  addi x2, x2, -8              .
+23 30 11 00                   ! 0074  sd x1, 0(x2)                 .
+13 0d 0c 00                   ! 0078  addi x26, x24, 0             start of the text
+93 04 00 00                   ! 007c  addi x9, x0, 0               start of the output
+:statement
+ef >blanks                    ! 0080  jal x1, blanks               x10 = next character
+63 14 05 00                   ! 0084  bne x10, x0, +8              end of the text?
+6f >return_from               ! 0088  jal x0, return_from          .
+13 03 a0 00                   ! 008c  addi x6, x0, 10              end of the line?
+63 14 65 00                   ! 0090  bne x10, x6, +8              .
+6f >skip                      ! 0094  jal x0, skip                 .
+13 03 10 02                   ! 0098  addi x6, x0, 0x21            exclamation mark?
+63 14 65 00                   ! 009c  bne x10, x6, +8              .
+6f >comment                   ! 00a0  jal x0, comment              .
+13 03 a0 03                   ! 00a4  addi x6, x0, 0x3a            colon?
+63 14 65 00                   ! 00a8  bne x10, x6, +8              .
+6f >define                    ! 00ac  jal x0, define               .
+13 03 20 02                   ! 00b0  addi x6, x0, 0x22            quote?
+63 14 65 00                   ! 00b4  bne x10, x6, +8              .
+6f >text                      ! 00b8  jal x0, text                 .
+13 03 e0 03                   ! 00bc  addi x6, x0, 0x3e            greater than?
+63 14 65 00                   ! 00c0  bne x10, x6, +8              .
+6f >distance_statement        ! 00c4  jal x0, distance_statement   .
+83 45 2d 00                   ! 00c8  lbu x11, 2(x26)              more than two characters?
+13 03 00 02                   ! 00cc  addi x6, x0, 0x20            .
+63 54 b3 00                   ! 00d0  bge x6, x11, +8              .
+6f >instruction               ! 00d4  jal x0, instruction          .
+13 03 60 06                   ! 00d8  addi x6, x0, 0x66            two characters up to f are a byte, or is an instruction
+63 54 a3 00                   ! 00dc  bge x6, x10, +8              .
+6f >instruction               ! 00e0  jal x0, instruction          .
+6f >byte_statement            ! 00e4  jal x0, byte_statement       .
+:skip
+13 0d 1d 00                   ! 00e8  addi x26, x26, 1             .
+6f >statement                 ! 00ec  jal x0, statement            .
+:comment
+13 0d 1d 00                   ! 00f0  addi x26, x26, 1             .
+03 45 0d 00                   ! 00f4  lbu x10, 0(x26)              .
+13 03 a0 00                   ! 00f8  addi x6, x0, 10              end of the line?
+63 04 65 00                   ! 00fc  beq x10, x6, +8              .
+6f >comment                   ! 0100  jal x0, comment              .
+6f >statement                 ! 0104  jal x0, statement            .
+
+:return_from   ! end of a procedure that has its return address on the stack
+83 30 01 00                   ! 0108  ld x1, 0(x2)                 .
+13 01 81 00                   ! 010c  addi x2, x2, 8               .
+:return
+67 80 00 00                   ! 0110  jalr x0, 0(x1)               .
+
+:blanks   ! x26 = next character that is no space or tab, x10 = this character
+03 45 0d 00                   ! 0114  lbu x10, 0(x26)              .
+13 03 00 02                   ! 0118  addi x6, x0, 0x20            space?
+63 14 65 00                   ! 011c  bne x10, x6, +8              .
+6f >blank                     ! 0120  jal x0, blank                .
+13 03 90 00                   ! 0124  addi x6, x0, 9               tab?
+63 04 65 00                   ! 0128  beq x10, x6, +8              .
+6f >return                    ! 012c  jal x0, return               .
+:blank
+13 0d 1d 00                   ! 0130  addi x26, x26, 1             .
+6f >blanks                    ! 0134  jal x0, blanks               .
+
+:word_end   ! x26 = behind the present word
+03 45 0d 00                   ! 0138  lbu x10, 0(x26)              .
+13 03 00 02                   ! 013c  addi x6, x0, 0x20            .
+63 44 a3 00                   ! 0140  blt x6, x10, +8              .
+6f >return                    ! 0144  jal x0, return               .
+13 0d 1d 00                   ! 0148  addi x26, x26, 1             .
+6f >word_end                  ! 014c  jal x0, word_end             .
+
+:write   ! x18 = byte, written in the second pass only
+93 84 14 00                   ! 0150  addi x9, x9, 1               position
+63 94 0d 00                   ! 0154  bne x27, x0, +8              first pass?
+6f >return                    ! 0158  jal x0, return               .
+83 32 84 00                   ! 015c  ld x5, 8(x8)                 write
+6f >do                        ! 0160  jal x0, do                   it returns to the caller
+
+:write_word   ! x15 = 4 bytes, the lowest first
+13 01 01 ff                   ! 0164  addi x2, x2, -16             .
+23 30 11 00                   ! 0168  sd x1, 0(x2)                 .
+23 34 f1 00                   ! 016c  sd x15, 8(x2)                .
+03 49 81 00                   ! 0170  lbu x18, 8(x2)               .
+ef >write                     ! 0174  jal x1, write                .
+03 49 91 00                   ! 0178  lbu x18, 9(x2)               .
+ef >write                     ! 017c  jal x1, write                .
+03 49 a1 00                   ! 0180  lbu x18, 10(x2)              .
+ef >write                     ! 0184  jal x1, write                .
+03 49 b1 00                   ! 0188  lbu x18, 11(x2)              .
+ef >write                     ! 018c  jal x1, write                .
+83 30 01 00                   ! 0190  ld x1, 0(x2)                 .
+13 01 01 01                   ! 0194  addi x2, x2, 16              .
+67 80 00 00                   ! 0198  jalr x0, 0(x1)               .
+
+:align   ! zeros up to a multiple of 4
+13 01 81 ff                   ! 019c  addi x2, x2, -8              .
+23 30 11 00                   ! 01a0  sd x1, 0(x2)                 .
+:align_more
+93 f2 34 00                   ! 01a4  andi x5, x9, 3               .
+63 94 02 00                   ! 01a8  bne x5, x0, +8               .
+6f >return_from               ! 01ac  jal x0, return_from          .
+13 09 00 00                   ! 01b0  addi x18, x0, 0              .
+ef >write                     ! 01b4  jal x1, write                .
+6f >align_more                ! 01b8  jal x0, align_more           .
+
+! Statements other than instructions
+
+:text   ! the characters between the quotes
+13 0d 1d 00                   ! 01bc  addi x26, x26, 1             .
+03 49 0d 00                   ! 01c0  lbu x18, 0(x26)              .
+13 03 a0 00                   ! 01c4  addi x6, x0, 10              end of the line: the quote is missing
+63 14 69 00                   ! 01c8  bne x18, x6, +8              .
+6f >error                     ! 01cc  jal x0, error                .
+13 03 20 02                   ! 01d0  addi x6, x0, 0x22            closing quote?
+63 14 69 00                   ! 01d4  bne x18, x6, +8              .
+6f >skip                      ! 01d8  jal x0, skip                 .
+ef >write                     ! 01dc  jal x1, write                .
+6f >text                      ! 01e0  jal x0, text                 .
+
+:byte_statement
+83 45 1d 00                   ! 01e4  lbu x11, 1(x26)              a single character
+13 03 00 02                   ! 01e8  addi x6, x0, 0x20            .
+63 44 b3 00                   ! 01ec  blt x6, x11, +8              .
+6f >error                     ! 01f0  jal x0, error                .
+13 06 0d 00                   ! 01f4  addi x12, x26, 0             .
+ef >number                    ! 01f8  jal x1, number               x10 = value
+13 09 05 00                   ! 01fc  addi x18, x10, 0             .
+ef >write                     ! 0200  jal x1, write                .
+ef >word_end                  ! 0204  jal x1, word_end             .
+6f >statement                 ! 0208  jal x0, statement            .
+
+:distance_statement   ! > and a name: 4 bytes, the distance from the byte behind them
+13 0d 1d 00                   ! 020c  addi x26, x26, 1             .
+13 06 0d 00                   ! 0210  addi x12, x26, 0             .
+ef >distance                  ! 0214  jal x1, distance             x10
+93 07 c5 ff                   ! 0218  addi x15, x10, -4            .
+ef >write_word                ! 021c  jal x1, write_word           .
+ef >word_end                  ! 0220  jal x1, word_end             .
+6f >statement                 ! 0224  jal x0, statement            .
+
+:define   ! the name stands for this position
+ef >align                     ! 0228  jal x1, align                .
+13 0d 1d 00                   ! 022c  addi x26, x26, 1             .
+13 06 0d 00                   ! 0230  addi x12, x26, 0             .
+ef >word_end                  ! 0234  jal x1, word_end             .
+63 84 0d 00                   ! 0238  beq x27, x0, +8              second pass?
+6f >statement                 ! 023c  jal x0, statement            .
+ef >find                      ! 0240  jal x1, find                 x13 = entry
+83 b2 06 00                   ! 0244  ld x5, 0(x13)                known already?
+63 84 02 00                   ! 0248  beq x5, x0, +8               .
+6f >error_name                ! 024c  jal x0, error_name           .
+23 b0 c6 00                   ! 0250  sd x12, 0(x13)               note it
+23 b4 96 00                   ! 0254  sd x9, 8(x13)                .
+b7 02 80 00                   ! 0258  lui x5, 0x800                number of names, kept in the last entry
+b3 82 92 01                   ! 025c  add x5, x5, x25              .
+03 a3 82 ff                   ! 0260  lw x6, -8(x5)                .
+13 03 13 00                   ! 0264  addi x6, x6, 1               .
+23 ac 62 fe                   ! 0268  sw x6, -8(x5)                .
+b7 23 06 00                   ! 026c  lui x7, 0x62                 more than 400000?
+93 83 03 a8                   ! 0270  addi x7, x7, -0x580          .
+63 f4 63 00                   ! 0274  bgeu x7, x6, +8              .
+6f >error_name                ! 0278  jal x0, error_name           .
+6f >statement                 ! 027c  jal x0, statement            .
+
+! Instructions: find the row, find the operands, follow the pattern
+
+:instruction
+ef >align                     ! 0280  jal x1, align                .
+6f >table_address             ! 0284  jal x0, table_address        it calls the next line with the address of the table
+:table_known
+13 8a 00 00                   ! 0288  addi x20, x1, 0              x20 = row
+:row   ! compare the word with the name of the row
+13 06 0d 00                   ! 028c  addi x12, x26, 0             .
+:row_character
+03 45 06 00                   ! 0290  lbu x10, 0(x12)              .
+83 45 0a 00                   ! 0294  lbu x11, 0(x20)              .
+13 03 00 02                   ! 0298  addi x6, x0, 0x20            end of the word?
+63 44 a3 00                   ! 029c  blt x6, x10, +8              .
+6f >row_end                   ! 02a0  jal x0, row_end              .
+63 04 b5 00                   ! 02a4  beq x10, x11, +8             .
+6f >row_next                  ! 02a8  jal x0, row_next             .
+13 06 16 00                   ! 02ac  addi x12, x12, 1             .
+13 0a 1a 00                   ! 02b0  addi x20, x20, 1             .
+6f >row_character             ! 02b4  jal x0, row_character        .
+:row_end
+63 94 65 00                   ! 02b8  bne x11, x6, +8              end of the name of the row, too?
+6f >found                     ! 02bc  jal x0, found                .
+:row_next   ! skip to the end of the name, then over the rest
+83 45 0a 00                   ! 02c0  lbu x11, 0(x20)              .
+13 0a 1a 00                   ! 02c4  addi x20, x20, 1             .
+63 84 65 00                   ! 02c8  beq x11, x6, +8              .
+6f >row_next                  ! 02cc  jal x0, row_next             .
+83 45 0a 00                   ! 02d0  lbu x11, 0(x20)              length of the rest of the row
+33 0a ba 00                   ! 02d4  add x20, x20, x11            next row
+13 0a 1a 00                   ! 02d8  addi x20, x20, 1             .
+83 45 0a 00                   ! 02dc  lbu x11, 0(x20)              end of the table?
+63 84 05 00                   ! 02e0  beq x11, x0, +8              .
+6f >row                       ! 02e4  jal x0, row                  .
+6f >error                     ! 02e8  jal x0, error                unknown word
+
+:found   ! x20 = behind the name in the table
+ef >word_end                  ! 02ec  jal x1, word_end             .
+93 0a 00 00                   ! 02f0  addi x21, x0, 0              no operands yet
+13 0b 00 00                   ! 02f4  addi x22, x0, 0              .
+93 0b 00 00                   ! 02f8  addi x23, x0, 0              .
+83 49 2a 00                   ! 02fc  lbu x19, 2(x20)              number of operands
+:operand
+ef >blanks                    ! 0300  jal x1, blanks               x10 = next character
+13 03 a0 00                   ! 0304  addi x6, x0, 10              .
+63 94 09 00                   ! 0308  bne x19, x0, +8              all found?
+6f >operands_done             ! 030c  jal x0, operands_done        .
+63 14 65 00                   ! 0310  bne x10, x6, +8              end of the line: one is missing
+6f >error                     ! 0314  jal x0, error                .
+93 0a 0b 00                   ! 0318  addi x21, x22, 0             the last three operands move up
+13 8b 0b 00                   ! 031c  addi x22, x23, 0             .
+93 0b 0d 00                   ! 0320  addi x23, x26, 0             .
+ef >word_end                  ! 0324  jal x1, word_end             .
+93 89 f9 ff                   ! 0328  addi x19, x19, -1            .
+6f >operand                   ! 032c  jal x0, operand              .
+:operands_done
+63 14 65 00                   ! 0330  bne x10, x6, +8              nothing may follow
+6f >operands_order            ! 0334  jal x0, operands_order       .
+13 03 10 02                   ! 0338  addi x6, x0, 0x21            except a comment
+63 04 65 00                   ! 033c  beq x10, x6, +8              .
+6f >error                     ! 0340  jal x0, error                .
+:operands_order   ! x21 = first, x22 = second, x23 = third operand
+83 49 2a 00                   ! 0344  lbu x19, 2(x20)              .
+13 03 30 00                   ! 0348  addi x6, x0, 3               .
+:order_more
+63 c4 69 00                   ! 034c  blt x19, x6, +8              .
+6f >pattern_start             ! 0350  jal x0, pattern_start        .
+93 0a 0b 00                   ! 0354  addi x21, x22, 0             .
+13 8b 0b 00                   ! 0358  addi x22, x23, 0             .
+93 89 19 00                   ! 035c  addi x19, x19, 1             .
+6f >order_more                ! 0360  jal x0, order_more           .
+:pattern_start
+13 0a 3a 00                   ! 0364  addi x20, x20, 3             pattern of the row
+
+! Items of a pattern. A word has 4 bytes, w. d, a, b are numbers of operands with registers that are added at bits 7, 15
+! and 20 of the word, 0 for none:
+!   1 w d a b     this word
+!   2 w d a b n   with the upper 20 bits of the number in operand n, rounded, at bit 12
+!   3 w d a b n   with its lower 12 bits at bit 20
+!   4 w d a b n   with its lower 12 bits at bits 7 and 25, as in instructions that store
+!   5 n           jump to the name in operand n
+!   6 n d         address of the name in operand n, 2 instructions
+!   7 n d         number of 8 bytes in operand n, 2 or 8 instructions
+!   8 n           as many zeros as operand n says
+!   0             end
+
+:pattern
+83 49 0a 00                   ! 0368  lbu x19, 0(x20)              kind of the item
+13 0a 1a 00                   ! 036c  addi x20, x20, 1             .
+63 94 09 00                   ! 0370  bne x19, x0, +8              end?
+6f >statement                 ! 0374  jal x0, statement            .
+13 03 50 00                   ! 0378  addi x6, x0, 5               .
+63 c4 69 00                   ! 037c  blt x19, x6, +8              .
+6f >not_a_word                ! 0380  jal x0, not_a_word           .
+83 47 3a 00                   ! 0384  lbu x15, 3(x20)              the word
+93 97 87 00                   ! 0388  slli x15, x15, 8             .
+83 42 2a 00                   ! 038c  lbu x5, 2(x20)               .
+b3 e7 57 00                   ! 0390  or x15, x15, x5              .
+93 97 87 00                   ! 0394  slli x15, x15, 8             .
+83 42 1a 00                   ! 0398  lbu x5, 1(x20)               .
+b3 e7 57 00                   ! 039c  or x15, x15, x5              .
+93 97 87 00                   ! 03a0  slli x15, x15, 8             .
+83 42 0a 00                   ! 03a4  lbu x5, 0(x20)               .
+b3 e7 57 00                   ! 03a8  or x15, x15, x5              .
+03 45 4a 00                   ! 03ac  lbu x10, 4(x20)              its registers
+13 08 70 00                   ! 03b0  addi x16, x0, 7              .
+ef >place_register            ! 03b4  jal x1, place_register       .
+03 45 5a 00                   ! 03b8  lbu x10, 5(x20)              .
+13 08 f0 00                   ! 03bc  addi x16, x0, 15             .
+ef >place_register            ! 03c0  jal x1, place_register       .
+03 45 6a 00                   ! 03c4  lbu x10, 6(x20)              .
+13 08 40 01                   ! 03c8  addi x16, x0, 20             .
+ef >place_register            ! 03cc  jal x1, place_register       .
+13 0a 7a 00                   ! 03d0  addi x20, x20, 7             .
+13 03 10 00                   ! 03d4  addi x6, x0, 1               1: complete
+63 94 69 00                   ! 03d8  bne x19, x6, +8              .
+6f >word_ready                ! 03dc  jal x0, word_ready           .
+03 45 0a 00                   ! 03e0  lbu x10, 0(x20)              .
+13 0a 1a 00                   ! 03e4  addi x20, x20, 1             .
+ef >operand_word              ! 03e8  jal x1, operand_word         .
+ef >number                    ! 03ec  jal x1, number               x10 = value
+93 52 05 02                   ! 03f0  srli x5, x10, 32             more than 32 bits?
+63 84 02 00                   ! 03f4  beq x5, x0, +8               .
+6f >error_name                ! 03f8  jal x0, error_name           .
+13 03 20 00                   ! 03fc  addi x6, x0, 2               .
+63 94 69 00                   ! 0400  bne x19, x6, +8              .
+6f >word_upper                ! 0404  jal x0, word_upper           .
+13 03 30 00                   ! 0408  addi x6, x0, 3               .
+63 94 69 00                   ! 040c  bne x19, x6, +8              .
+6f >word_lower                ! 0410  jal x0, word_lower           .
+93 72 f5 01                   ! 0414  andi x5, x10, 0x1f           4: bits 0 to 4 at bit 7
+93 92 72 00                   ! 0418  slli x5, x5, 7               .
+b3 e7 57 00                   ! 041c  or x15, x15, x5              .
+13 55 55 00                   ! 0420  srli x10, x10, 5             bits 5 to 11 at bit 25
+13 75 f5 07                   ! 0424  andi x10, x10, 0x7f          .
+13 15 95 01                   ! 0428  slli x10, x10, 25            .
+b3 e7 a7 00                   ! 042c  or x15, x15, x10             .
+6f >word_ready                ! 0430  jal x0, word_ready           .
+:word_lower
+13 15 45 01                   ! 0434  slli x10, x10, 20            .
+b3 e7 a7 00                   ! 0438  or x15, x15, x10             .
+6f >word_ready                ! 043c  jal x0, word_ready           .
+:word_upper
+ef >upper                     ! 0440  jal x1, upper                .
+b3 e7 57 00                   ! 0444  or x15, x15, x5              .
+:word_ready
+ef >write_word                ! 0448  jal x1, write_word           .
+6f >pattern                   ! 044c  jal x0, pattern              .
+
+:not_a_word
+03 45 0a 00                   ! 0450  lbu x10, 0(x20)              operand n
+13 0a 1a 00                   ! 0454  addi x20, x20, 1             .
+ef >operand_word              ! 0458  jal x1, operand_word         .
+13 03 50 00                   ! 045c  addi x6, x0, 5               .
+63 94 69 00                   ! 0460  bne x19, x6, +8              .
+6f >pattern_jump              ! 0464  jal x0, pattern_jump         .
+13 03 60 00                   ! 0468  addi x6, x0, 6               .
+63 94 69 00                   ! 046c  bne x19, x6, +8              .
+6f >pattern_address           ! 0470  jal x0, pattern_address      .
+ef >number                    ! 0474  jal x1, number               .
+13 03 70 00                   ! 0478  addi x6, x0, 7               .
+63 94 69 00                   ! 047c  bne x19, x6, +8              .
+6f >pattern_number            ! 0480  jal x0, pattern_number       .
+93 09 05 00                   ! 0484  addi x19, x10, 0             8: zeros
+:zeros_more
+63 94 09 00                   ! 0488  bne x19, x0, +8              .
+6f >pattern                   ! 048c  jal x0, pattern              .
+13 09 00 00                   ! 0490  addi x18, x0, 0              .
+ef >write                     ! 0494  jal x1, write                .
+93 89 f9 ff                   ! 0498  addi x19, x19, -1            .
+6f >zeros_more                ! 049c  jal x0, zeros_more           .
+
+:pattern_jump
+ef >distance                  ! 04a0  jal x1, distance             .
+ef >jump_fields               ! 04a4  jal x1, jump_fields          .
+93 87 f7 06                   ! 04a8  addi x15, x15, 0x6f          jal x0, name
+6f >word_ready                ! 04ac  jal x0, word_ready           .
+
+:pattern_address   ! auipc d, upper. addi d, d, lower
+ef >distance                  ! 04b0  jal x1, distance             .
+93 09 05 00                   ! 04b4  addi x19, x10, 0             .
+ef >register_d                ! 04b8  jal x1, register_d           x17 = number of register d
+ef >upper                     ! 04bc  jal x1, upper                .
+93 97 78 00                   ! 04c0  slli x15, x17, 7             .
+b3 e7 57 00                   ! 04c4  or x15, x15, x5              .
+93 87 77 01                   ! 04c8  addi x15, x15, 0x17          .
+93 02 30 01                   ! 04cc  addi x5, x0, 0x13            .
+ef >two_words                 ! 04d0  jal x1, two_words            .
+6f >pattern                   ! 04d4  jal x0, pattern              .
+
+:pattern_number
+93 09 05 00                   ! 04d8  addi x19, x10, 0             .
+ef >register_d                ! 04dc  jal x1, register_d           .
+9b 82 09 00                   ! 04e0  addiw x5, x19, 0             is it the same with 32 bits and sign?
+63 84 32 01                   ! 04e4  beq x5, x19, +8              .
+6f >long_number               ! 04e8  jal x0, long_number          .
+ef >short_number              ! 04ec  jal x1, short_number         .
+6f >pattern                   ! 04f0  jal x0, pattern              .
+:long_number   ! upper half in d, lower half in x5, then together
+13 01 01 ff                   ! 04f4  addi x2, x2, -16             .
+23 30 31 01                   ! 04f8  sd x19, 0(x2)                .
+23 34 11 01                   ! 04fc  sd x17, 8(x2)                .
+93 d9 09 02                   ! 0500  srli x19, x19, 32            .
+ef >short_number              ! 0504  jal x1, short_number         .
+83 38 81 00                   ! 0508  ld x17, 8(x2)                .
+93 97 78 00                   ! 050c  slli x15, x17, 7             slli d, d, 32
+93 92 f8 00                   ! 0510  slli x5, x17, 15             .
+b3 e7 57 00                   ! 0514  or x15, x15, x5              .
+b7 12 00 02                   ! 0518  lui x5, 0x2001               .
+b3 e7 57 00                   ! 051c  or x15, x15, x5              .
+93 87 37 01                   ! 0520  addi x15, x15, 0x13          .
+ef >write_word                ! 0524  jal x1, write_word           .
+83 69 01 00                   ! 0528  lwu x19, 0(x2)               .
+93 08 50 00                   ! 052c  addi x17, x0, 5              .
+ef >short_number              ! 0530  jal x1, short_number         .
+b7 97 02 02                   ! 0534  lui x15, 0x2029              slli x5, x5, 32
+93 87 37 29                   ! 0538  addi x15, x15, 0x293         .
+ef >write_word                ! 053c  jal x1, write_word           .
+b7 d7 02 02                   ! 0540  lui x15, 0x202d              srli x5, x5, 32
+93 87 37 29                   ! 0544  addi x15, x15, 0x293         .
+ef >write_word                ! 0548  jal x1, write_word           .
+83 38 81 00                   ! 054c  ld x17, 8(x2)                or d, d, x5
+13 01 01 01                   ! 0550  addi x2, x2, 16              .
+93 97 78 00                   ! 0554  slli x15, x17, 7             .
+93 92 f8 00                   ! 0558  slli x5, x17, 15             .
+b3 e7 57 00                   ! 055c  or x15, x15, x5              .
+b7 62 50 00                   ! 0560  lui x5, 0x506                .
+b3 e7 57 00                   ! 0564  or x15, x15, x5              .
+93 87 37 03                   ! 0568  addi x15, x15, 0x33          .
+6f >word_ready                ! 056c  jal x0, word_ready           .
+
+:short_number   ! lui x17, upper. addiw x17, x17, lower. The value is x19
+13 01 81 ff                   ! 0570  addi x2, x2, -8              .
+23 30 11 00                   ! 0574  sd x1, 0(x2)                 .
+13 85 09 00                   ! 0578  addi x10, x19, 0             .
+ef >upper                     ! 057c  jal x1, upper                .
+93 97 78 00                   ! 0580  slli x15, x17, 7             .
+b3 e7 57 00                   ! 0584  or x15, x15, x5              .
+93 87 77 03                   ! 0588  addi x15, x15, 0x37          .
+93 02 b0 01                   ! 058c  addi x5, x0, 0x1b            .
+ef >two_words                 ! 0590  jal x1, two_words            .
+6f >return_from               ! 0594  jal x0, return_from          .
+
+:two_words   ! the word x15, then the instruction x5 with register x17 twice and the lower 12 bits of x19
+13 01 01 ff                   ! 0598  addi x2, x2, -16             .
+23 30 11 00                   ! 059c  sd x1, 0(x2)                 .
+13 93 78 00                   ! 05a0  slli x6, x17, 7              .
+b3 e2 62 00                   ! 05a4  or x5, x5, x6                .
+13 93 f8 00                   ! 05a8  slli x6, x17, 15             .
+b3 e2 62 00                   ! 05ac  or x5, x5, x6                .
+13 93 49 01                   ! 05b0  slli x6, x19, 20             .
+b3 e2 62 00                   ! 05b4  or x5, x5, x6                .
+23 34 51 00                   ! 05b8  sd x5, 8(x2)                 .
+ef >write_word                ! 05bc  jal x1, write_word           .
+83 37 81 00                   ! 05c0  ld x15, 8(x2)                .
+13 01 81 00                   ! 05c4  addi x2, x2, 8               .
+83 30 81 ff                   ! 05c8  ld x1, -8(x2)                .
+23 30 11 00                   ! 05cc  sd x1, 0(x2)                 .
+ef >write_word                ! 05d0  jal x1, write_word           .
+6f >return_from               ! 05d4  jal x0, return_from          .
+
+:upper   ! x5 = upper 20 bits of x10, rounded so that the lower 12 bits with sign complete it
+b7 12 00 00                   ! 05d8  lui x5, 1                    800
+93 d2 12 00                   ! 05dc  srli x5, x5, 1               .
+b3 82 a2 00                   ! 05e0  add x5, x5, x10              .
+37 f3 ff ff                   ! 05e4  lui x6, 0xfffff              .
+b3 f2 62 00                   ! 05e8  and x5, x5, x6               .
+93 92 02 02                   ! 05ec  slli x5, x5, 32              32 bits
+93 d2 02 02                   ! 05f0  srli x5, x5, 32              .
+67 80 00 00                   ! 05f4  jalr x0, 0(x1)               .
+
+! Operands, x12 = address of the word
+
+:operand_word   ! x12 = operand with the number x10
+13 86 0a 00                   ! 05f8  addi x12, x21, 0             .
+13 03 20 00                   ! 05fc  addi x6, x0, 2               .
+63 54 65 00                   ! 0600  bge x10, x6, +8              .
+6f >return                    ! 0604  jal x0, return               .
+13 06 0b 00                   ! 0608  addi x12, x22, 0             .
+63 14 65 00                   ! 060c  bne x10, x6, +8              .
+6f >return                    ! 0610  jal x0, return               .
+13 86 0b 00                   ! 0614  addi x12, x23, 0             .
+67 80 00 00                   ! 0618  jalr x0, 0(x1)               .
+
+:place_register   ! adds the register in operand x10 to the word x15 at bit x16. Nothing for 0
+63 14 05 00                   ! 061c  bne x10, x0, +8              .
+6f >return                    ! 0620  jal x0, return               .
+13 01 81 ff                   ! 0624  addi x2, x2, -8              .
+23 30 11 00                   ! 0628  sd x1, 0(x2)                 .
+ef >operand_word              ! 062c  jal x1, operand_word         .
+ef >register                  ! 0630  jal x1, register             x17 = number
+b3 92 08 01                   ! 0634  sll x5, x17, x16             .
+b3 e7 57 00                   ! 0638  or x15, x15, x5              .
+6f >return_from               ! 063c  jal x0, return_from          .
+
+:register_d   ! x17 = number of the register in the operand that the item names
+13 01 81 ff                   ! 0640  addi x2, x2, -8              .
+23 30 11 00                   ! 0644  sd x1, 0(x2)                 .
+13 08 05 00                   ! 0648  addi x16, x10, 0             .
+03 45 0a 00                   ! 064c  lbu x10, 0(x20)              .
+13 0a 1a 00                   ! 0650  addi x20, x20, 1             .
+ef >operand_word              ! 0654  jal x1, operand_word         .
+ef >register                  ! 0658  jal x1, register             .
+13 05 08 00                   ! 065c  addi x10, x16, 0             x10 is kept
+6f >return_from               ! 0660  jal x0, return_from          .
+
+:register   ! x17 = number of the register: t0 to t7 are x18 to x25
+83 42 06 00                   ! 0664  lbu x5, 0(x12)               letter t
+13 03 40 07                   ! 0668  addi x6, x0, 0x74            .
+63 84 62 00                   ! 066c  beq x5, x6, +8               .
+6f >error_name                ! 0670  jal x0, error_name           .
+83 48 16 00                   ! 0674  lbu x17, 1(x12)              digit 0 to 7
+93 88 08 fd                   ! 0678  addi x17, x17, -0x30         .
+13 03 70 00                   ! 067c  addi x6, x0, 7               .
+63 74 13 01                   ! 0680  bgeu x6, x17, +8             .
+6f >error_name                ! 0684  jal x0, error_name           .
+93 88 28 01                   ! 0688  addi x17, x17, 18            .
+83 42 26 00                   ! 068c  lbu x5, 2(x12)               nothing behind it
+13 03 00 02                   ! 0690  addi x6, x0, 0x20            .
+63 54 53 00                   ! 0694  bge x6, x5, +8               .
+6f >error_name                ! 0698  jal x0, error_name           .
+67 80 00 00                   ! 069c  jalr x0, 0(x1)               .
+
+:number   ! x10 = value of a hexadecimal word of 1 to 16 digits
+93 05 06 00                   ! 06a0  addi x11, x12, 0             next digit
+13 05 00 00                   ! 06a4  addi x10, x0, 0              value
+:digit
+83 c2 05 00                   ! 06a8  lbu x5, 0(x11)               .
+13 03 00 02                   ! 06ac  addi x6, x0, 0x20            end?
+63 44 53 00                   ! 06b0  blt x6, x5, +8               .
+6f >number_end                ! 06b4  jal x0, number_end           .
+93 82 02 fd                   ! 06b8  addi x5, x5, -0x30           0 to 9?
+13 03 90 00                   ! 06bc  addi x6, x0, 9               .
+63 64 53 00                   ! 06c0  bltu x6, x5, +8              .
+6f >digit_value               ! 06c4  jal x0, digit_value          .
+93 82 f2 fc                   ! 06c8  addi x5, x5, -0x31           a to f?
+13 03 50 00                   ! 06cc  addi x6, x0, 5               .
+63 74 53 00                   ! 06d0  bgeu x6, x5, +8              .
+6f >error_name                ! 06d4  jal x0, error_name           .
+93 82 a2 00                   ! 06d8  addi x5, x5, 10              .
+:digit_value
+13 15 45 00                   ! 06dc  slli x10, x10, 4             .
+33 65 55 00                   ! 06e0  or x10, x10, x5              .
+93 85 15 00                   ! 06e4  addi x11, x11, 1             .
+b3 82 c5 40                   ! 06e8  sub x5, x11, x12             too long?
+13 03 00 01                   ! 06ec  addi x6, x0, 16              .
+63 44 53 00                   ! 06f0  blt x6, x5, +8               .
+6f >digit                     ! 06f4  jal x0, digit                .
+6f >error_name                ! 06f8  jal x0, error_name           .
+:number_end
+63 94 c5 00                   ! 06fc  bne x11, x12, +8             no digit at all?
+6f >error_name                ! 0700  jal x0, error_name           .
+67 80 00 00                   ! 0704  jalr x0, 0(x1)               .
+
+:distance   ! x10 = distance from this position to the name at x12, 0 in the first pass
+13 05 00 00                   ! 0708  addi x10, x0, 0              .
+63 94 0d 00                   ! 070c  bne x27, x0, +8              .
+6f >return                    ! 0710  jal x0, return               .
+13 01 81 ff                   ! 0714  addi x2, x2, -8              .
+23 30 11 00                   ! 0718  sd x1, 0(x2)                 .
+ef >find                      ! 071c  jal x1, find                 x13 = entry
+83 b2 06 00                   ! 0720  ld x5, 0(x13)                unknown?
+63 94 02 00                   ! 0724  bne x5, x0, +8               .
+6f >error_name                ! 0728  jal x0, error_name           .
+03 b5 86 00                   ! 072c  ld x10, 8(x13)               .
+33 05 95 40                   ! 0730  sub x10, x10, x9             .
+6f >return_from               ! 0734  jal x0, return_from          .
+
+:jump_fields   ! x15 = distance x10 as it stands in the instruction jal
+93 52 45 41                   ! 0738  srai x5, x10, 20             between -100000 and fffff?
+93 82 12 00                   ! 073c  addi x5, x5, 1               .
+13 03 10 00                   ! 0740  addi x6, x0, 1               .
+63 74 53 00                   ! 0744  bgeu x6, x5, +8              .
+6f >error_name                ! 0748  jal x0, error_name           .
+b7 f7 0f 00                   ! 074c  lui x15, 0xff                bits 12 to 19 stay in place
+b3 f7 a7 00                   ! 0750  and x15, x15, x10            .
+93 12 55 03                   ! 0754  slli x5, x10, 53             bits 1 to 10 become 21 to 30
+93 d2 62 03                   ! 0758  srli x5, x5, 54              .
+93 92 52 01                   ! 075c  slli x5, x5, 21              .
+b3 e7 57 00                   ! 0760  or x15, x15, x5              .
+93 12 45 03                   ! 0764  slli x5, x10, 52             bit 11 becomes 20
+93 d2 f2 03                   ! 0768  srli x5, x5, 63              .
+93 92 42 01                   ! 076c  slli x5, x5, 20              .
+b3 e7 57 00                   ! 0770  or x15, x15, x5              .
+93 12 b5 02                   ! 0774  slli x5, x10, 43             bit 20 becomes 31
+93 d2 f2 03                   ! 0778  srli x5, x5, 63              .
+93 92 f2 01                   ! 077c  slli x5, x5, 31              .
+b3 e7 57 00                   ! 0780  or x15, x15, x5              .
+67 80 00 00                   ! 0784  jalr x0, 0(x1)               .
+
+! Names. The hash is h = 31 * h + character. An entry in use by another name sends the search to the next
+
+:find   ! x13 = entry of the name at x12, or the free one where it belongs
+13 07 00 00                   ! 0788  addi x14, x0, 0              hash
+93 05 06 00                   ! 078c  addi x11, x12, 0             next character
+13 03 00 02                   ! 0790  addi x6, x0, 0x20            .
+:hash
+83 c2 05 00                   ! 0794  lbu x5, 0(x11)               .
+63 44 53 00                   ! 0798  blt x6, x5, +8               end of the name?
+6f >probe                     ! 079c  jal x0, probe                .
+93 13 57 00                   ! 07a0  slli x7, x14, 5              .
+33 87 e3 40                   ! 07a4  sub x14, x7, x14             .
+3b 07 57 00                   ! 07a8  addw x14, x14, x5            .
+93 85 15 00                   ! 07ac  addi x11, x11, 1             .
+6f >hash                      ! 07b0  jal x0, hash                 .
+:probe
+b7 02 08 00                   ! 07b4  lui x5, 0x80                 7ffff, the last entry, which holds the number of names
+93 82 f2 ff                   ! 07b8  addi x5, x5, -1              .
+33 77 57 00                   ! 07bc  and x14, x14, x5             number of the entry
+63 04 57 00                   ! 07c0  beq x14, x5, +8              .
+6f >probe_entry               ! 07c4  jal x0, probe_entry          .
+13 07 00 00                   ! 07c8  addi x14, x0, 0              .
+:probe_entry
+93 16 47 00                   ! 07cc  slli x13, x14, 4             its address
+b3 86 96 01                   ! 07d0  add x13, x13, x25            .
+83 b3 06 00                   ! 07d4  ld x7, 0(x13)                its name
+63 94 03 00                   ! 07d8  bne x7, x0, +8               free?
+6f >return                    ! 07dc  jal x0, return               .
+93 05 06 00                   ! 07e0  addi x11, x12, 0             .
+:compare
+83 c2 05 00                   ! 07e4  lbu x5, 0(x11)               .
+03 c5 03 00                   ! 07e8  lbu x10, 0(x7)               .
+63 44 53 00                   ! 07ec  blt x6, x5, +8               end of the name?
+6f >compare_end               ! 07f0  jal x0, compare_end          .
+63 84 a2 00                   ! 07f4  beq x5, x10, +8              .
+6f >different                 ! 07f8  jal x0, different            .
+93 85 15 00                   ! 07fc  addi x11, x11, 1             .
+93 83 13 00                   ! 0800  addi x7, x7, 1               .
+6f >compare                   ! 0804  jal x0, compare              .
+:compare_end
+63 44 a3 00                   ! 0808  blt x6, x10, +8              end of the entry, too?
+6f >return                    ! 080c  jal x0, return               .
+:different
+13 07 17 00                   ! 0810  addi x14, x14, 1             next entry
+6f >probe                     ! 0814  jal x0, probe                .
+
+:error_name   ! x12 = offending word
+13 0d 06 00                   ! 0818  addi x26, x12, 0             .
+:error   ! show the rest of the line
+03 49 0d 00                   ! 081c  lbu x18, 0(x26)              .
+13 0d 1d 00                   ! 0820  addi x26, x26, 1             .
+93 09 09 00                   ! 0824  addi x19, x18, 0             .
+83 32 04 01                   ! 0828  ld x5, 16(x8)                write error byte
+ef >do                        ! 082c  jal x1, do                   .
+13 03 a0 00                   ! 0830  addi x6, x0, 10              end of the line?
+63 84 69 00                   ! 0834  beq x19, x6, +8              .
+6f >error                     ! 0838  jal x0, error                .
+13 09 10 00                   ! 083c  addi x18, x0, 1              status 1
+83 32 04 02                   ! 0840  ld x5, 32(x8)                stop, does not return
+ef >do                        ! 0844  jal x1, do                   .
+
+! Table of instructions. A row: name, space, length of the rest, number of operands, pattern, 0. x5 is free for use in a pattern.
+:table_address
+ef >table_known               ! 0848  jal x1, table_known          the return address is that of the table
+
+! Values: t0 to t7 are the registers x18 to x25
+73 65 74 20                                     ! set              a = number            lui, addiw or longer
+   05 02  07 02 01  00
+63 6f 70 79 20                                  ! copy             a = b                 addi a, b, 0
+   0a 02  01 13 00 00 00 01 02 00  00
+61 64 64 20                                     ! add              a = a + b             add a, a, b
+   0a 02  01 33 00 00 00 01 01 02  00
+61 64 64 5f 6e 75 6d 62 65 72 20                ! add_number       a = a + number        lui x5. addiw x5. add a, a, x5
+   1c 02  02 b7 02 00 00 00 00 00 02  03 9b 82 02 00 00 00 00 02  01 33 00 50 00 01 01 00  00
+73 75 62 74 72 61 63 74 20                      ! subtract         a = a - b             sub a, a, b
+   0a 02  01 33 00 00 40 01 01 02  00
+6d 75 6c 74 69 70 6c 79 20                      ! multiply         a = a * b             mul a, a, b
+   0a 02  01 33 00 00 02 01 01 02  00
+64 69 76 69 64 65 20                            ! divide           a = a / b             div a, a, b
+   0a 02  01 33 40 00 02 01 01 02  00
+72 65 6d 61 69 6e 64 65 72 20                   ! remainder        a = mod(a, b)         rem a, a, b
+   0a 02  01 33 60 00 02 01 01 02  00
+61 6e 64 20                                     ! and              a = iand(a, b)        and a, a, b
+   0a 02  01 33 70 00 00 01 01 02  00
+6f 72 20                                        ! or               a = ior(a, b)         or a, a, b
+   0a 02  01 33 60 00 00 01 01 02  00
+78 6f 72 20                                     ! xor              a = ieor(a, b)        xor a, a, b
+   0a 02  01 33 40 00 00 01 01 02  00
+73 68 69 66 74 5f 6c 65 66 74 20                ! shift_left       a = a * 2**b          sll a, a, b
+   0a 02  01 33 10 00 00 01 01 02  00
+73 68 69 66 74 5f 72 69 67 68 74 20             ! shift_right      a without b low bits  srl a, a, b
+   0a 02  01 33 50 00 00 01 01 02  00
+65 78 74 65 6e 64 33 32 20                      ! extend32         low 32 bits with sign addiw a, a, 0
+   0a 01  01 1b 00 00 00 01 01 00  00
+
+! Comparison: a becomes 1 or 0
+65 71 75 61 6c 20                               ! equal            a == b                xor a, a, b. sltiu a, a, 1
+   12 02  01 33 40 00 00 01 01 02  01 13 30 10 00 01 01 00  00
+6c 65 73 73 20                                  ! less             a < b                 slt a, a, b
+   0a 02  01 33 20 00 00 01 01 02  00
+6c 65 73 73 5f 65 71 75 61 6c 20                ! less_equal       a <= b                slt a, b, a. xori a, a, 1
+   12 02  01 33 20 00 00 01 02 01  01 13 40 10 00 01 01 00  00
+
+! Memory: a = register, b = address, number = offset. First lui x5, upper. add x5, x5, b
+6c 6f 61 64 38 20                               ! load8            a = byte              lbu a, lower(x5)
+   1c 03  02 b7 02 00 00 00 00 00 03  01 b3 82 02 00 00 00 02  03 03 c0 02 00 01 00 00 03  00
+6c 6f 61 64 33 32 20                            ! load32           a = 4 bytes with sign lw a, lower(x5)
+   1c 03  02 b7 02 00 00 00 00 00 03  01 b3 82 02 00 00 00 02  03 03 a0 02 00 01 00 00 03  00
+6c 6f 61 64 36 34 20                            ! load64           a = 8 bytes           ld a, lower(x5)
+   1c 03  02 b7 02 00 00 00 00 00 03  01 b3 82 02 00 00 00 02  03 03 b0 02 00 01 00 00 03  00
+73 74 6f 72 65 38 20                            ! store8           byte = a              sb a, lower(x5)
+   1c 03  02 b7 02 00 00 00 00 00 03  01 b3 82 02 00 00 00 02  04 23 80 02 00 00 00 01 03  00
+73 74 6f 72 65 33 32 20                         ! store32          4 bytes = a           sw a, lower(x5)
+   1c 03  02 b7 02 00 00 00 00 00 03  01 b3 82 02 00 00 00 02  04 23 a0 02 00 00 00 01 03  00
+73 74 6f 72 65 36 34 20                         ! store64          8 bytes = a           sd a, lower(x5)
+   1c 03  02 b7 02 00 00 00 00 00 03  01 b3 82 02 00 00 00 02  04 23 b0 02 00 00 00 01 03  00
+61 64 64 72 65 73 73 20                         ! address          a = address of a name auipc a, upper. addi a, a, lower
+   05 02  06 02 01  00
+
+! Jumps and calls. A condition is turned round and jumps over the jump
+6a 75 6d 70 20                                  ! jump                                   jal x0, name
+   04 01  05 01  00
+6a 75 6d 70 5f 65 71 75 61 6c 20                ! jump_equal       if a == b             bne a, b, +8. jal x0, name
+   0c 03  01 63 14 00 00 00 01 02  05 03  00
+6a 75 6d 70 5f 6e 6f 74 5f 65 71 75 61 6c 20    ! jump_not_equal   if a /= b             beq a, b, +8. jal x0, name
+   0c 03  01 63 04 00 00 00 01 02  05 03  00
+6a 75 6d 70 5f 6c 65 73 73 20                   ! jump_less        if a < b              bge a, b, +8. jal x0, name
+   0c 03  01 63 54 00 00 00 01 02  05 03  00
+6a 75 6d 70 5f 6c 65 73 73 5f 65 71 75 61 6c 20 ! jump_less_equal  if a <= b             blt b, a, +8. jal x0, name
+   0c 03  01 63 44 00 00 00 02 01  05 03  00
+6a 75 6d 70 5f 69 73 20                         ! jump_is          if a == number        lui x5. addiw x5. bne a, x5, +8. jal x0, name
+   1e 03  02 b7 02 00 00 00 00 00 02  03 9b 82 02 00 00 00 00 02  01 63 14 50 00 00 01 00  05 03  00
+6a 75 6d 70 5f 69 73 5f 6e 6f 74 20             ! jump_is_not      if a /= number        lui x5. addiw x5. beq a, x5, +8. jal x0, name
+   1e 03  02 b7 02 00 00 00 00 00 02  03 9b 82 02 00 00 00 00 02  01 63 04 50 00 00 01 00  05 03  00
+63 61 6c 6c 20                                  ! call                                   return address to the stack. jal x0, name
+   24 01  01 97 00 00 00 00 00 00  01 93 80 40 01 00 00 00  01 13 01 81 ff 00 00 00  01 23 30 11 00 00 00 00
+   05 01  00
+63 61 6c 6c 5f 61 64 64 72 65 73 73 20          ! call_address                           return address to the stack. jalr x0, 0(a)
+   2a 01  01 97 00 00 00 00 00 00  01 93 80 40 01 00 00 00  01 13 01 81 ff 00 00 00  01 23 30 11 00 00 00 00
+   01 67 00 00 00 00 01 00  00
+6a 75 6d 70 5f 61 64 64 72 65 73 73 20          ! jump_address                           to the next multiple of 4: addi x5, a, 3. andi x5, x5, -4. jalr x0, 0(x5)
+   1a 01  01 93 02 30 00 00 01 00  01 93 f2 c2 ff 00 00 00  01 67 80 02 00 00 00 00  00
+72 65 74 75 72 6e 20                            ! return                                 ld x1, 0(x2). addi x2, x2, 8. jalr x0, 0(x1)
+   1a 00  01 83 30 01 00 00 00 00  01 13 01 81 00 00 00 00  01 67 80 00 00 00 00 00  00
+
+! Stack
+70 75 73 68 20                                  ! push                                   addi x2, x2, -8. sd a, 0(x2)
+   12 01  01 13 01 81 ff 00 00 00  01 23 30 01 00 00 00 01  00
+70 6f 70 20                                     ! pop                                    ld a, 0(x2). addi x2, x2, 8
+   12 01  01 03 30 01 00 01 00 00  01 13 01 81 00 00 00 00  00
+73 74 61 63 6b 5f 74 6f 20                      ! stack_to         a = stack pointer     addi a, x2, 0
+   0a 01  01 13 00 01 00 01 00 00  00
+73 74 61 63 6b 5f 66 72 6f 6d 20                ! stack_from       stack pointer = a     addi x2, a, 0
+   0a 01  01 13 01 00 00 00 01 00  00
+72 65 73 65 72 76 65 20                         ! reserve          number of bytes       lui x5. addiw x5. sub x2, x2, x5
+   1c 01  02 b7 02 00 00 00 00 00 01  03 9b 82 02 00 00 00 00 01  01 33 01 51 40 00 00 00  00
+64 72 6f 70 20                                  ! drop             number of bytes       lui x5. addiw x5. add x2, x2, x5
+   1c 01  02 b7 02 00 00 00 00 00 01  03 9b 82 02 00 00 00 00 01  01 33 01 51 00 00 00 00  00
+
+! Data
+7a 65 72 6f 73 20                               ! zeros            number of zero bytes
+   04 01  08 01  00
+00 00                         ! 0ca2                               end of the table

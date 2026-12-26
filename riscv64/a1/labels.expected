@@ -1,0 +1,4 @@
+ef 00 c0 00   ! jal x1, +0c
+6f f0 df ff   ! jal x0, -4
+6f f0 df ff   ! jal x0, -4
+ff

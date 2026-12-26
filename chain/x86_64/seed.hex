@@ -1,0 +1,53 @@
+! Seed: translates pairs of hexadecimal digits to bytes. Everything from an exclamation mark to the end
+! of the line is a comment. Digits of a pair stand together, letters are lower case.
+! Status 1 for anything else.
+! 
+! r14 = table of operations, rbx = first digit times 16
+
+4d 89 c6                      ! 0000  mov r14, r8               table of operations
+
+! next:
+41 ff 16                      ! 0003  call qword ptr [r14]      read a byte
+45 85 c0                      ! 0006  test r8d, r8d             end of the input?
+78 59                         ! 0009  js finish                 .
+41 83 f8 20                   ! 000b  cmp r8d, 0x20             space, tab or end of line?
+7e f2                         ! 000f  jle next                  .
+41 83 f8 21                   ! 0011  cmp r8d, 0x21             exclamation mark?
+74 1c                         ! 0015  je comment                .
+e8 27 00 00 00                ! 0017  call digit                first digit
+44 89 c3                      ! 001c  mov ebx, r8d              keep it
+c1 e3 04                      ! 001f  shl ebx, 4                .
+41 ff 16                      ! 0022  call qword ptr [r14]      second digit
+e8 19 00 00 00                ! 0025  call digit                .
+41 09 d8                      ! 002a  or r8d, ebx               the byte
+41 ff 56 08                   ! 002d  call qword ptr [r14+8]    write it
+eb d0                         ! 0031  jmp next                  .
+
+! comment:
+41 ff 16                      ! 0033  call qword ptr [r14]      read a byte
+45 85 c0                      ! 0036  test r8d, r8d             end of the input?
+78 29                         ! 0039  js finish                 .
+41 83 f8 0a                   ! 003b  cmp r8d, 0x0a             end of the line?
+75 f2                         ! 003f  jne comment               .
+eb c0                         ! 0041  jmp next                  .
+
+! digit: r8 = character -> value
+41 83 e8 30                   ! 0043  sub r8d, 0x30             0 to 9?
+41 83 f8 09                   ! 0047  cmp r8d, 9                .
+76 0e                         ! 004b  jbe digit_done            .
+41 83 e8 31                   ! 004d  sub r8d, 0x31             a to f?
+41 83 f8 05                   ! 0051  cmp r8d, 5                .
+77 05                         ! 0055  ja error                  .
+41 83 c0 0a                   ! 0057  add r8d, 10               .
+
+! digit_done:
+c3                            ! 005b  ret                       .
+
+! error:
+6a 01                         ! 005c  push 1                    status 1
+41 58                         ! 005e  pop r8                    .
+41 ff 56 20                   ! 0060  call qword ptr [r14+32]   stop, does not return
+
+! finish:
+45 31 c0                      ! 0064  xor r8d, r8d              status 0
+41 ff 56 20                   ! 0067  call qword ptr [r14+32]   stop, does not return

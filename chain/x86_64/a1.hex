@@ -1,0 +1,164 @@
+! A1: hexadecimal bytes with labels.
+! 
+!   48 89 c7     bytes, two digits each, lower case
+!   :name        the name stands for this position
+!   >name        distance from behind these 4 bytes to the name, 4 bytes, as in jumps and calls
+!   ! text       comment to the end of the line
+! 
+! Names end at a space or the end of the line. On an error the rest of the line goes to the
+! error output and the status is 1. Two passes over the text: the first notes the positions of
+! the names, the second writes.
+! 
+! r14 = table of operations   r12 = next character   r13 = pass, 0 or 1   rbx = position in the output
+! r15 = text                  rbp = names: address of the text, position, 16 bytes each, ends with 0
+
+4d 89 c6                      ! 0000  mov r14, r8               table of operations
+41 b8 00 00 00 04             ! 0003  mov r8d, 0x4000000        memory: 64 MB for the text
+41 ff 56 18                   ! 0009  call qword ptr [r14+24]   .
+4d 89 c7                      ! 000d  mov r15, r8               .
+41 b8 00 00 00 01             ! 0010  mov r8d, 0x1000000        memory: names
+41 ff 56 18                   ! 0016  call qword ptr [r14+24]   .
+4c 89 c5                      ! 001a  mov rbp, r8               .
+4d 89 fc                      ! 001d  mov r12, r15              read the whole text
+! read:
+41 ff 16                      ! 0020  call qword ptr [r14]      .
+45 85 c0                      ! 0023  test r8d, r8d             end?
+78 09                         ! 0026  js read_done              .
+45 88 04 24                   ! 0028  mov [r12], r8b            .
+49 ff c4                      ! 002c  inc r12                   .
+eb ef                         ! 002f  jmp read                  .
+! read_done: the text ends with an end of line and a zero
+41 c6 04 24 0a                ! 0031  mov byte ptr [r12], 0x0a  .
+
+45 31 ed                      ! 0036  xor r13d, r13d            first pass
+e8 0f 00 00 00                ! 0039  call pass                 .
+41 ff c5                      ! 003e  inc r13d                  second pass
+e8 07 00 00 00                ! 0041  call pass                 .
+45 31 c0                      ! 0046  xor r8d, r8d              status 0
+41 ff 56 20                   ! 0049  call qword ptr [r14+32]   stop
+
+! pass:
+4d 89 fc                      ! 004d  mov r12, r15              start of the text
+31 db                         ! 0050  xor ebx, ebx              start of the output
+! next:
+41 0f b6 04 24                ! 0052  movzx eax, byte ptr [r12] next character
+85 c0                         ! 0057  test eax, eax             end of the text?
+74 50                         ! 0059  jz return                 .
+83 f8 20                      ! 005b  cmp eax, 0x20             space, tab, end of line?
+7e 3a                         ! 005e  jle skip                  .
+83 f8 21                      ! 0060  cmp eax, 0x21             exclamation mark?
+74 3a                         ! 0063  je comment                .
+83 f8 3a                      ! 0065  cmp eax, 0x3a             colon?
+74 66                         ! 0068  je define                 .
+83 f8 3e                      ! 006a  cmp eax, 0x3e             greater than?
+0f 84 85 00 00 00             ! 006d  je distance               .
+e8 40 00 00 00                ! 0073  call digit                first digit
+41 89 c1                      ! 0078  mov r9d, eax              .
+41 c1 e1 04                   ! 007b  shl r9d, 4                .
+49 ff c4                      ! 007f  inc r12                   .
+41 0f b6 04 24                ! 0082  movzx eax, byte ptr [r12] second digit
+e8 2c 00 00 00                ! 0087  call digit                .
+46 8d 04 08                   ! 008c  lea r8d, [rax+r9]         the byte
+49 ff c4                      ! 0090  inc r12                   .
+e8 14 00 00 00                ! 0093  call write                .
+eb b8                         ! 0098  jmp next                  .
+! skip:
+49 ff c4                      ! 009a  inc r12                   .
+eb b3                         ! 009d  jmp next                  .
+! comment:
+49 ff c4                      ! 009f  inc r12                   .
+41 80 3c 24 0a                ! 00a2  cmp byte ptr [r12], 0x0a  end of the line?
+75 f6                         ! 00a7  jne comment               .
+eb a7                         ! 00a9  jmp next                  .
+! return:
+c3                            ! 00ab  ret                       .
+
+! write: r8 = byte, written in the second pass only
+48 ff c3                      ! 00ac  inc rbx                   position
+45 85 ed                      ! 00af  test r13d, r13d           first pass?
+74 f7                         ! 00b2  jz return                 .
+41 ff 66 08                   ! 00b4  jmp qword ptr [r14+8]     write
+
+! digit: eax = character -> value
+83 e8 30                      ! 00b8  sub eax, 0x30             0 to 9?
+83 f8 09                      ! 00bb  cmp eax, 9                .
+76 eb                         ! 00be  jbe return                .
+83 e8 31                      ! 00c0  sub eax, 0x31             a to f?
+83 f8 05                      ! 00c3  cmp eax, 5                .
+0f 87 af 00 00 00             ! 00c6  ja error                  .
+83 c0 0a                      ! 00cc  add eax, 10               .
+c3                            ! 00cf  ret                       .
+
+! define: note name and position in the first pass
+49 ff c4                      ! 00d0  inc r12                   start of the name
+45 85 ed                      ! 00d3  test r13d, r13d           second pass?
+75 16                         ! 00d6  jnz define_end            .
+e8 69 00 00 00                ! 00d8  call find                 known already?
+49 83 3a 00                   ! 00dd  cmp qword ptr [r10], 0    .
+0f 85 94 00 00 00             ! 00e1  jne error                 .
+4d 89 22                      ! 00e7  mov [r10], r12            note it
+49 89 5a 08                   ! 00ea  mov [r10+8], rbx          .
+! define_end:
+e8 43 00 00 00                ! 00ee  call name_end             .
+e9 5a ff ff ff                ! 00f3  jmp next                  .
+
+! distance: write the distance to a name
+49 ff c4                      ! 00f8  inc r12                   start of the name
+45 85 ed                      ! 00fb  test r13d, r13d           first pass: length only
+75 06                         ! 00fe  jnz distance_write        .
+48 83 c3 04                   ! 0100  add rbx, 4                .
+eb e8                         ! 0104  jmp define_end            .
+! distance_write:
+e8 3b 00 00 00                ! 0106  call find                 .
+49 83 3a 00                   ! 010b  cmp qword ptr [r10], 0    unknown?
+74 6a                         ! 010f  je error                  .
+4d 8b 4a 08                   ! 0111  mov r9, [r10+8]           position of the name
+49 29 d9                      ! 0115  sub r9, rbx               minus the position behind the 4 bytes
+49 83 e9 04                   ! 0118  sub r9, 4                 .
+41 ba 04 00 00 00             ! 011c  mov r10d, 4               four bytes, the lowest first
+! distance_byte:
+45 0f b6 c1                   ! 0122  movzx r8d, r9b            .
+e8 81 ff ff ff                ! 0126  call write                .
+49 c1 e9 08                   ! 012b  shr r9, 8                 .
+41 ff ca                      ! 012f  dec r10d                  .
+75 ee                         ! 0132  jnz distance_byte         .
+eb b8                         ! 0134  jmp define_end            .
+
+! name_end: r12 = behind the name
+41 80 3c 24 20                ! 0136  cmp byte ptr [r12], 0x20  .
+0f 8e 6a ff ff ff             ! 013b  jle return                .
+49 ff c4                      ! 0141  inc r12                   .
+eb f0                         ! 0144  jmp name_end              .
+
+! find: r10 = entry of the name at r12, or the first free one
+49 89 ea                      ! 0146  mov r10, rbp              first entry
+! find_entry:
+49 8b 32                      ! 0149  mov rsi, [r10]            name of the entry
+48 85 f6                      ! 014c  test rsi, rsi             free?
+0f 84 56 ff ff ff             ! 014f  jz return                 .
+4c 89 e7                      ! 0155  mov rdi, r12              .
+! find_character:
+0f b6 07                      ! 0158  movzx eax, byte ptr [rdi] character of the name
+83 f8 20                      ! 015b  cmp eax, 0x20             end of the name?
+7e 0c                         ! 015e  jle find_end              .
+3a 06                         ! 0160  cmp al, [rsi]             same character?
+75 11                         ! 0162  jne find_next             .
+48 ff c6                      ! 0164  inc rsi                   .
+48 ff c7                      ! 0167  inc rdi                   .
+eb ec                         ! 016a  jmp find_character        .
+! find_end:
+80 3e 20                      ! 016c  cmp byte ptr [rsi], 0x20  end of the entry, too?
+0f 8e 36 ff ff ff             ! 016f  jle return                .
+! find_next:
+49 83 c2 10                   ! 0175  add r10, 16               .
+eb ce                         ! 0179  jmp find_entry            .
+
+! error: show the rest of the line
+45 0f b6 04 24                ! 017b  movzx r8d, byte ptr [r12] .
+49 ff c4                      ! 0180  inc r12                   .
+41 ff 56 10                   ! 0183  call qword ptr [r14+16]   write error byte
+41 83 f8 0a                   ! 0187  cmp r8d, 0x0a             end of the line?
+75 ee                         ! 018b  jne error                 .
+6a 01                         ! 018d  push 1                    status 1
+41 58                         ! 018f  pop r8                    .
+41 ff 56 20                   ! 0191  call qword ptr [r14+32]   stop, does not return

@@ -1,0 +1,150 @@
+! Starter for Linux on RISC-V with 64 bits, the counterpart of chain/x86_64/starter.hex, which describes the operations.
+! They take and return a value in x18 and keep x8, x9, x19 to x27 and x2. Their return address is on the stack.
+!
+! The file is loaded at 400000. Positions below are positions in the file.
+! ELF header
+7f                                              ! 0000                               magic, 64 bit, little endian, version 1
+45 4c 46                                        ! 0001                               .
+02 01 01 00 00 00 00 00 00 00 00 00             ! 0004                               .
+02 00                                           ! 0010                               executable
+f3 00                                           ! 0012                               RISC-V
+01 00 00 00                                     ! 0014                               version 1
+a0 00 40 00 00 00 00 00                         ! 0018                               address of the first instruction
+40 00 00 00 00 00 00 00                         ! 0020                               position of the program header
+00 00 00 00 00 00 00 00                         ! 0028                               no section headers
+00 00 00 00                                     ! 0030                               no flags
+40 00 38 00 01 00 00 00 00 00 00 00             ! 0034                               header sizes 64 and 56, one program header
+! Program header: one segment, readable, writable, executable
+01 00 00 00 07 00 00 00                         ! 0040                               load, rwx
+00 00 00 00 00 00 00 00                         ! 0048                               from the start of the file
+00 00 40 00 00 00 00 00                         ! 0050                               to this address
+00 00 40 00 00 00 00 00                         ! 0058                               physical address, unused
+24 02 00 00 00 00 00 00                         ! 0060                               bytes in the file
+00 00 03 00 00 00 00 00                         ! 0068                               bytes in memory: the rest is zero and holds the buffers
+00 10 00 00 00 00 00 00                         ! 0070                               page size
+! Table of operations
+14 01 40 00 00 00 00 00                         ! 0078                               +0
+70 01 40 00 00 00 00 00                         ! 0080                               +8
+d0 01 40 00 00 00 00 00                         ! 0088                               +10
+f4 01 40 00 00 00 00 00                         ! 0090                               +18
+fc 00 40 00 00 00 00 00                         ! 0098                               +20
+! Variables above the file, at 410000:
+!   +0 position in the input buffer   +8 end of the input   +10 length of the output
+!   +1000 output buffer (4000 bytes)   +10000 input buffer (10000 bytes)
+
+! start: open the program and call it
+83 35 01 01                                     ! 00a0  ld x11, 16(x2)               address of the first argument
+63 82 05 06                                     ! 00a4  beq x11, x0, fail            none: status 127
+13 05 c0 f9                                     ! 00a8  addi x10, x0, -100           in the present folder
+13 06 00 00                                     ! 00ac  addi x12, x0, 0              read only
+93 08 80 03                                     ! 00b0  addi x17, x0, 56             system call openat
+73 00 00 00                                     ! 00b4  ecall                        x10 = file, negative on error
+63 48 05 04                                     ! 00b8  blt x10, x0, fail            .
+13 07 05 00                                     ! 00bc  addi x14, x10, 0             file to map
+13 05 00 00                                     ! 00c0  addi x10, x0, 0              any address
+b7 05 00 04                                     ! 00c4  lui x11, 0x4000              up to 64 MB, pages behind the end are never touched
+13 06 50 00                                     ! 00c8  addi x12, x0, 5              readable and executable
+93 06 20 00                                     ! 00cc  addi x13, x0, 2              private
+93 07 00 00                                     ! 00d0  addi x15, x0, 0              from the start of the file
+93 08 e0 0d                                     ! 00d4  addi x17, x0, 222            system call mmap
+73 00 00 00                                     ! 00d8  ecall                        x10 = address of the program
+37 09 40 00                                     ! 00dc  lui x18, 0x400               table of operations
+13 09 89 07                                     ! 00e0  addi x18, x18, 0x78          .
+97 00 00 00                                     ! 00e4  auipc x1, 0                  the program returns behind the jump
+93 80 40 01                                     ! 00e8  addi x1, x1, 20              .
+13 01 81 ff                                     ! 00ec  addi x2, x2, -8              .
+23 30 11 00                                     ! 00f0  sd x1, 0(x2)                 .
+67 00 05 00                                     ! 00f4  jalr x0, 0(x10)              run the program
+13 09 00 00                                     ! 00f8  addi x18, x0, 0              a program that returns has status 0
+
+! stop: x18 = status
+ef 00 00 0a                                     ! 00fc  jal x1, flush                write what is left
+13 05 09 00                                     ! 0100  addi x10, x18, 0             status
+6f 00 80 00                                     ! 0104  jal x0, exit                 .
+! fail:
+13 05 f0 07                                     ! 0108  addi x10, x0, 127            status of all errors of the starter
+! exit:
+93 08 d0 05                                     ! 010c  addi x17, x0, 93             system call exit
+73 00 00 00                                     ! 0110  ecall                        does not return
+
+! read_byte: result in x18, -1 at the end of the input
+b7 02 41 00                                     ! 0114  lui x5, 0x410                variables
+03 a3 02 00                                     ! 0118  lw x6, 0(x5)                 position in the buffer
+83 a3 82 00                                     ! 011c  lw x7, 8(x5)                 anything left?
+63 18 73 02                                     ! 0120  bne x6, x7, take             .
+ef 00 80 07                                     ! 0124  jal x1, flush                a person at the other end sees the output before the input is awaited
+13 05 00 00                                     ! 0128  addi x10, x0, 0              standard input
+b7 05 42 00                                     ! 012c  lui x11, 0x420               input buffer
+37 06 01 00                                     ! 0130  lui x12, 0x10                its size
+93 08 f0 03                                     ! 0134  addi x17, x0, 63             system call read
+73 00 00 00                                     ! 0138  ecall                        x10 = number of bytes
+13 09 f0 ff                                     ! 013c  addi x18, x0, -1             result at the end of the input
+63 52 a0 02                                     ! 0140  bge x0, x10, back            end or error?
+b7 02 41 00                                     ! 0144  lui x5, 0x410                .
+23 a4 a2 00                                     ! 0148  sw x10, 8(x5)                new end
+13 03 00 00                                     ! 014c  addi x6, x0, 0               new position
+! take:
+b7 03 42 00                                     ! 0150  lui x7, 0x420                .
+b3 83 63 00                                     ! 0154  add x7, x7, x6               .
+03 c9 03 00                                     ! 0158  lbu x18, 0(x7)               the byte
+13 03 13 00                                     ! 015c  addi x6, x6, 1               next position
+23 a0 62 00                                     ! 0160  sw x6, 0(x5)                 .
+! back: return address from the stack
+83 30 01 00                                     ! 0164  ld x1, 0(x2)                 .
+13 01 81 00                                     ! 0168  addi x2, x2, 8               .
+67 80 00 00                                     ! 016c  jalr x0, 0(x1)               .
+
+! write_byte: x18 = byte
+b7 02 41 00                                     ! 0170  lui x5, 0x410                variables
+03 a3 02 01                                     ! 0174  lw x6, 16(x5)                length of the output
+b7 13 41 00                                     ! 0178  lui x7, 0x411                output buffer
+b3 83 63 00                                     ! 017c  add x7, x7, x6               .
+23 80 23 01                                     ! 0180  sb x18, 0(x7)                append
+13 03 13 00                                     ! 0184  addi x6, x6, 1               .
+23 a8 62 00                                     ! 0188  sw x6, 16(x5)                .
+b7 43 00 00                                     ! 018c  lui x7, 4                    full?
+e3 1a 73 fc                                     ! 0190  bne x6, x7, back             .
+ef 00 80 00                                     ! 0194  jal x1, flush                .
+6f f0 df fc                                     ! 0198  jal x0, back                 .
+
+! flush: write the output buffer, return address in x1
+b7 02 41 00                                     ! 019c  lui x5, 0x410                variables
+03 a6 02 01                                     ! 01a0  lw x12, 16(x5)               bytes left
+b7 15 41 00                                     ! 01a4  lui x11, 0x411               next byte to write
+! flush_more:
+63 00 06 02                                     ! 01a8  beq x12, x0, flush_done      nothing left?
+13 05 10 00                                     ! 01ac  addi x10, x0, 1              standard output
+93 08 00 04                                     ! 01b0  addi x17, x0, 64             system call write
+73 00 00 00                                     ! 01b4  ecall                        x10 = bytes written
+e3 58 a0 f4                                     ! 01b8  bge x0, x10, fail            error?
+b3 85 a5 00                                     ! 01bc  add x11, x11, x10            behind the written bytes
+33 06 a6 40                                     ! 01c0  sub x12, x12, x10            .
+6f f0 5f fe                                     ! 01c4  jal x0, flush_more           .
+! flush_done:
+23 a8 02 00                                     ! 01c8  sw x0, 16(x5)                empty
+67 80 00 00                                     ! 01cc  jalr x0, 0(x1)               .
+
+! write_error_byte: x18 = byte
+13 01 81 ff                                     ! 01d0  addi x2, x2, -8              the byte in memory
+23 30 21 01                                     ! 01d4  sd x18, 0(x2)                .
+13 05 20 00                                     ! 01d8  addi x10, x0, 2              standard error
+93 05 01 00                                     ! 01dc  addi x11, x2, 0              address of the byte
+13 06 10 00                                     ! 01e0  addi x12, x0, 1              one byte
+93 08 00 04                                     ! 01e4  addi x17, x0, 64             system call write
+73 00 00 00                                     ! 01e8  ecall                        errors are ignored
+13 01 81 00                                     ! 01ec  addi x2, x2, 8               .
+6f f0 5f f7                                     ! 01f0  jal x0, back                 .
+
+! memory: x18 = size, result = address
+13 05 00 00                                     ! 01f4  addi x10, x0, 0              any address
+93 05 09 00                                     ! 01f8  addi x11, x18, 0             size
+13 06 70 00                                     ! 01fc  addi x12, x0, 7              readable, writable and executable: the kernel starts programs in it
+b7 46 00 00                                     ! 0200  lui x13, 4                   private, without file, pages are supplied at first use
+93 86 26 02                                     ! 0204  addi x13, x13, 0x22          .
+13 07 f0 ff                                     ! 0208  addi x14, x0, -1             no file
+93 07 00 00                                     ! 020c  addi x15, x0, 0              .
+93 08 e0 0d                                     ! 0210  addi x17, x0, 222            system call mmap
+73 00 00 00                                     ! 0214  ecall                        x10 = address, zeroed
+e3 48 05 ee                                     ! 0218  blt x10, x0, fail            error?
+13 09 05 00                                     ! 021c  addi x18, x10, 0             .
+6f f0 5f f4                                     ! 0220  jal x0, back                 .

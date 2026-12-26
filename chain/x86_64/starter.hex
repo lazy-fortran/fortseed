@@ -1,0 +1,178 @@
+! Starter for Linux on x86-64: an ELF file that loads a program of the chain and gives it
+! the table of five operations. Command: starter PROGRAM < input > output.
+! 
+! Operations take and return a value in r8 and preserve all of r9 to r15, rbx, rbp and rsp:
+!   +0 read byte (-1 at the end)   +8 write byte   +16 write error byte
+!   +24 memory: size in bytes -> address of zeroed memory   +32 stop with a status
+! 
+! The file is loaded at 400000. Positions below are positions in the file.
+
+! ELF header
+7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00! 0000                            magic, 64 bit, little endian, version 1
+02 00 3e 00 01 00 00 00       ! 0010                            executable, x86-64, version 1
+a0 00 40 00 00 00 00 00       ! 0018                            address of the first instruction
+40 00 00 00 00 00 00 00       ! 0020                            position of the program header
+00 00 00 00 00 00 00 00       ! 0028                            no section headers
+00 00 00 00 40 00 38 00 01 00 00 00 00 00 00 00! 0030                            no flags, header sizes 64 and 56, one program header
+
+! Program header: one segment, readable, writable, executable
+01 00 00 00 07 00 00 00       ! 0040                            load, rwx
+00 00 00 00 00 00 00 00       ! 0048                            from the start of the file
+00 00 40 00 00 00 00 00       ! 0050                            to this address
+00 00 40 00 00 00 00 00       ! 0058                            physical address, unused
+cf 01 00 00 00 00 00 00       ! 0060                            bytes in the file
+00 00 03 00 00 00 00 00       ! 0068                            bytes in memory: the rest is zero and holds the buffers
+00 10 00 00 00 00 00 00       ! 0070                            page size
+
+! Table of operations
+ee 00 40 00 00 00 00 00       ! 0078                            +0
+34 01 40 00 00 00 00 00       ! 0080                            +8
+86 01 40 00 00 00 00 00       ! 0088                            +16
+9c 01 40 00 00 00 00 00       ! 0090                            +24
+d9 00 40 00 00 00 00 00       ! 0098                            +32
+
+! Variables above the file, relative to rbp = 410000 in the operations:
+!   +0 position in the input buffer   +8 end of the input   +10 length of the output
+!   +1000 output buffer (4000 bytes)   +10000 input buffer (10000 bytes)
+
+! start: open the program and call it
+48 8b 7c 24 10                ! 00a0  mov rdi, [rsp+16]         address of the first argument
+48 85 ff                      ! 00a5  test rdi, rdi             no argument?
+74 3c                         ! 00a8  jz fail                   then stop with status 127
+31 f6                         ! 00aa  xor esi, esi              read only
+6a 02                         ! 00ac  push 2                    system call open
+58                            ! 00ae  pop rax                   .
+0f 05                         ! 00af  syscall                   rax = file, negative on error
+85 c0                         ! 00b1  test eax, eax             error?
+78 31                         ! 00b3  js fail                   .
+41 89 c0                      ! 00b5  mov r8d, eax              file to map
+31 ff                         ! 00b8  xor edi, edi              any address
+be 00 00 00 04                ! 00ba  mov esi, 0x4000000        up to 64 MB, pages behind the end are never touched
+6a 05                         ! 00bf  push 5                    readable and executable
+5a                            ! 00c1  pop rdx                   .
+6a 02                         ! 00c2  push 2                    private
+41 5a                         ! 00c4  pop r10                   .
+45 31 c9                      ! 00c6  xor r9d, r9d              from the start of the file
+6a 09                         ! 00c9  push 9                    system call mmap
+58                            ! 00cb  pop rax                   .
+0f 05                         ! 00cc  syscall                   rax = address of the program
+41 b8 78 00 40 00             ! 00ce  mov r8d, 0x400078         table of operations
+ff d0                         ! 00d4  call rax                  run the program
+45 31 c0                      ! 00d6  xor r8d, r8d              a program that returns has status 0
+
+! stop: r8 = status
+e8 75 00 00 00                ! 00d9  call flush                write what is left
+44 89 c7                      ! 00de  mov edi, r8d              status
+6a 3c                         ! 00e1  push 60                   system call exit
+58                            ! 00e3  pop rax                   .
+0f 05                         ! 00e4  syscall                   does not return
+
+! fail:
+6a 7f                         ! 00e6  push 127                  status of all errors of the starter
+5f                            ! 00e8  pop rdi                   .
+6a 3c                         ! 00e9  push 60                   system call exit
+58                            ! 00eb  pop rax                   .
+0f 05                         ! 00ec  syscall                   does not return
+
+! read_byte: result in r8, -1 at the end of the input
+55                            ! 00ee  push rbp                  preserved
+bd 00 00 41 00                ! 00ef  mov ebp, 0x410000         variables
+8b 45 00                      ! 00f4  mov eax, [rbp]            position in the buffer
+3b 45 08                      ! 00f7  cmp eax, [rbp+8]          anything left?
+75 28                         ! 00fa  jne take                  .
+e8 52 00 00 00                ! 00fc  call flush                a person at the other end sees the output before the input is awaited
+41 53                         ! 0101  push r11                  destroyed by system calls
+48 8d b5 00 00 01 00          ! 0103  lea rsi, [rbp+0x10000]    input buffer
+31 ff                         ! 010a  xor edi, edi              standard input
+ba 00 00 01 00                ! 010c  mov edx, 0x10000          size of the buffer
+31 c0                         ! 0111  xor eax, eax              system call read
+0f 05                         ! 0113  syscall                   rax = number of bytes
+41 5b                         ! 0115  pop r11                   .
+49 83 c8 ff                   ! 0117  or r8, -1                 result at the end of the input
+85 c0                         ! 011b  test eax, eax             end or error?
+7e 13                         ! 011d  jle read_done             .
+89 45 08                      ! 011f  mov [rbp+8], eax          new end
+31 c0                         ! 0122  xor eax, eax              new position
+
+! take:
+44 0f b6 84 05 00 00 01 00    ! 0124  movzx r8d, byte ptr [rbp+rax+0x10000]the byte
+ff c0                         ! 012d  inc eax                   next position
+89 45 00                      ! 012f  mov [rbp], eax            .
+
+! read_done:
+5d                            ! 0132  pop rbp                   .
+c3                            ! 0133  ret                       .
+
+! write_byte: r8 = byte
+55                            ! 0134  push rbp                  preserved
+bd 00 00 41 00                ! 0135  mov ebp, 0x410000         variables
+8b 45 10                      ! 013a  mov eax, [rbp+0x10]       length of the output
+44 88 84 05 00 10 00 00       ! 013d  mov [rbp+rax+0x1000], r8b append
+ff c0                         ! 0145  inc eax                   .
+89 45 10                      ! 0147  mov [rbp+0x10], eax       .
+5d                            ! 014a  pop rbp                   .
+3d 00 40 00 00                ! 014b  cmp eax, 0x4000           full?
+74 01                         ! 0150  je flush                  .
+c3                            ! 0152  ret                       .
+
+! flush: write the output buffer, preserves r8
+55                            ! 0153  push rbp                  .
+41 53                         ! 0154  push r11                  destroyed by system calls
+bd 00 00 41 00                ! 0156  mov ebp, 0x410000         variables
+48 8d b5 00 10 00 00          ! 015b  lea rsi, [rbp+0x1000]     next byte to write
+8b 55 10                      ! 0162  mov edx, [rbp+0x10]       bytes left
+
+! flush_more:
+85 d2                         ! 0165  test edx, edx             nothing left?
+74 16                         ! 0167  jz flush_done             .
+6a 01                         ! 0169  push 1                    standard output
+5f                            ! 016b  pop rdi                   .
+89 f8                         ! 016c  mov eax, edi              system call write
+0f 05                         ! 016e  syscall                   rax = bytes written
+85 c0                         ! 0170  test eax, eax             error?
+0f 8e 6e ff ff ff             ! 0172  jle fail                  .
+48 01 c6                      ! 0178  add rsi, rax              behind the written bytes
+29 c2                         ! 017b  sub edx, eax              .
+eb e6                         ! 017d  jmp flush_more            .
+
+! flush_done:
+89 55 10                      ! 017f  mov [rbp+0x10], edx       empty
+41 5b                         ! 0182  pop r11                   .
+5d                            ! 0184  pop rbp                   .
+c3                            ! 0185  ret                       .
+
+! write_error_byte: r8 = byte
+41 53                         ! 0186  push r11                  destroyed by the system call
+41 50                         ! 0188  push r8                   the byte in memory
+6a 02                         ! 018a  push 2                    standard error
+5f                            ! 018c  pop rdi                   .
+48 89 e6                      ! 018d  mov rsi, rsp              address of the byte
+6a 01                         ! 0190  push 1                    one byte
+5a                            ! 0192  pop rdx                   .
+89 d0                         ! 0193  mov eax, edx              system call write
+0f 05                         ! 0195  syscall                   errors are ignored
+41 58                         ! 0197  pop r8                    .
+41 5b                         ! 0199  pop r11                   .
+c3                            ! 019b  ret                       .
+
+! memory: r8 = size, result = address
+41 53                         ! 019c  push r11                  destroyed by the system call
+41 51                         ! 019e  push r9                   used for arguments
+41 52                         ! 01a0  push r10                  .
+4c 89 c6                      ! 01a2  mov rsi, r8               size
+31 ff                         ! 01a5  xor edi, edi              any address
+6a 07                         ! 01a7  push 7                    readable, writable and executable: the kernel starts programs in it
+5a                            ! 01a9  pop rdx                   .
+41 ba 22 40 00 00             ! 01aa  mov r10d, 0x4022          private, without file, pages are supplied at first use
+49 83 c8 ff                   ! 01b0  or r8, -1                 no file
+45 31 c9                      ! 01b4  xor r9d, r9d              .
+6a 09                         ! 01b7  push 9                    system call mmap
+58                            ! 01b9  pop rax                   .
+0f 05                         ! 01ba  syscall                   rax = address, zeroed
+48 85 c0                      ! 01bc  test rax, rax             error?
+0f 88 21 ff ff ff             ! 01bf  js fail                   .
+49 89 c0                      ! 01c5  mov r8, rax               .
+41 5a                         ! 01c8  pop r10                   .
+41 59                         ! 01ca  pop r9                    .
+41 5b                         ! 01cc  pop r11                   .
+c3                            ! 01ce  ret                       .

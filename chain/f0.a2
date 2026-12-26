@@ -558,7 +558,8 @@ call compare_name
 jump_is t0 0 syntax
 push t5
 call next
-return                        ! behind the text
+pop t5
+jump_address t5               ! behind the text
 
 :choose                       ! behind the call: name, 0, distance to a procedure, ..., 0
 pop t5                        ! jumps to the procedure of the token, or behind the list

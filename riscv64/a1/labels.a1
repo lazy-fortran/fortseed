@@ -1,0 +1,8 @@
+! names before and behind their use, a name that is the start of another one
+:start
+ef >end
+:end_of_file
+6f >start
+6f >end_of_file
+:end
+ff

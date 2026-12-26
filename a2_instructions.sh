@@ -1,12 +1,21 @@
 #!/bin/sh
-# Compares A2 with GNU as: both translations must disassemble to the same instructions.
-# as chooses shorter forms of some numbers, so the bytes and the addresses of jumps differ.
+# Compares A2 with GNU as. For RISC-V both write the same bytes. For x86-64 as chooses shorter forms of some
+# numbers, so the bytes and the addresses of jumps differ, but both must disassemble to the same instructions.
 # usage: a2_instructions.sh BUILD_DIRECTORY
 set -eu
 build=$1
 here=$(dirname "$0")
-"$build/starter" "$build/a2" < "$here/a2_instructions.a2" > "$build/a2_instructions.bin"
-as -o "$build/a2_instructions.o" "$here/a2_instructions.s"
+processor=$(basename "$build")
+source=$here/$processor/a2_instructions.s
+$RUN "$build/a2" < "$here/a2_instructions.a2" > "$build/a2_instructions.bin"
+if [ "$processor" = riscv64 ]; then
+    riscv64-elf-as -march=rv64im -o "$build/a2_instructions.o" "$source"
+    riscv64-elf-ld --no-relax -Ttext=0 -e 0 -o "$build/a2_instructions.elf" "$build/a2_instructions.o"
+    riscv64-elf-objcopy -O binary -j .text "$build/a2_instructions.elf" "$build/a2_instructions.as"
+    cmp "$build/a2_instructions.as" "$build/a2_instructions.bin"
+    exit
+fi
+as -o "$build/a2_instructions.o" "$source"
 objcopy -O binary -j .text "$build/a2_instructions.o" "$build/a2_instructions.as"
 list() {
     objdump -D -b binary -m i386:x86-64 -M intel "$1" | sed -n 's/^ *[0-9a-f]*:\t[0-9a-f ]*\t//p' |

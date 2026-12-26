@@ -1,0 +1,510 @@
+! A2: assembler of the chain for x86-64. Definition of the language: a2.md of the standard repository.
+! 
+! One statement per line: an instruction, bytes as in A1, a text in quotes, or the name of a position.
+! The table at the end of this file defines every instruction: its name, the number of operands and
+! a pattern for its bytes. A new instruction is a new row.
+! 
+! Two passes over the text: the first notes the positions of the names, the second writes.
+! 
+! r14 = table of operations   r12 = next character   r13 = pass, 0 or 1   rbx = position in the output
+! r15 = text   rbp = names, found by hash: 80000 entries of address of the text and position, 16 bytes each
+! r9, r10, r11 = addresses of the operands of the present statement
+
+4d 89 c6                      ! 0000  mov r14, r8               table of operations
+41 b8 00 00 00 04             ! 0003  mov r8d, 0x4000000        memory: 64 MB for the text
+41 ff 56 18                   ! 0009  call qword ptr [r14+24]   .
+4d 89 c7                      ! 000d  mov r15, r8               .
+41 b8 00 00 80 00             ! 0010  mov r8d, 0x800000         memory: names
+41 ff 56 18                   ! 0016  call qword ptr [r14+24]   .
+4c 89 c5                      ! 001a  mov rbp, r8               .
+4d 89 fc                      ! 001d  mov r12, r15              read the whole text
+:read
+41 ff 16                      ! 0020  call qword ptr [r14]      .
+45 85 c0                      ! 0023  test r8d, r8d             end?
+0f 88 >read_done              ! 0026  js read_done              .
+45 88 04 24                   ! 002c  mov [r12], r8b            .
+49 ff c4                      ! 0030  inc r12                   .
+e9 >read                      ! 0033  jmp read                  .
+:read_done   ! the text ends with an end of line and a zero
+41 c6 04 24 0a                ! 0038  mov byte ptr [r12], 0x0a  .
+
+45 31 ed                      ! 003d  xor r13d, r13d            first pass
+e8 >pass                      ! 0040  call pass                 .
+41 ff c5                      ! 0045  inc r13d                  second pass
+e8 >pass                      ! 0048  call pass                 .
+45 31 c0                      ! 004d  xor r8d, r8d              status 0
+41 ff 56 20                   ! 0050  call qword ptr [r14+32]   stop
+
+:pass
+4d 89 fc                      ! 0054  mov r12, r15              start of the text
+31 db                         ! 0057  xor ebx, ebx              start of the output
+:statement
+e8 >blanks                    ! 0059  call blanks               .
+41 0f b6 04 24                ! 005e  movzx eax, byte ptr [r12] next character
+85 c0                         ! 0063  test eax, eax             end of the text?
+0f 84 >return                 ! 0065  jz return                 .
+83 f8 0a                      ! 006b  cmp eax, 0x0a             end of the line?
+0f 84 >skip                   ! 006e  je skip                   .
+83 f8 21                      ! 0074  cmp eax, 0x21             exclamation mark?
+0f 84 >comment                ! 0077  je comment                .
+83 f8 3a                      ! 007d  cmp eax, 0x3a             colon?
+0f 84 >define                 ! 0080  je define                 .
+83 f8 22                      ! 0086  cmp eax, 0x22             quote?
+0f 84 >text                   ! 0089  je text                   .
+83 f8 3e                      ! 008f  cmp eax, 0x3e             greater than?
+0f 84 >distance_statement     ! 0092  je distance_statement     .
+41 80 7c 24 02 20             ! 0098  cmp byte ptr [r12+2], 0x20more than two characters?
+0f 8f >instruction            ! 009e  jg instruction            .
+83 f8 66                      ! 00a4  cmp eax, 0x66             two characters up to f are a byte, or is an instruction
+0f 8f >instruction            ! 00a7  jg instruction            .
+e9 >byte_statement            ! 00ad  jmp byte_statement        .
+:skip
+49 ff c4                      ! 00b2  inc r12                   .
+e9 >statement                 ! 00b5  jmp statement             .
+:comment
+49 ff c4                      ! 00ba  inc r12                   .
+41 80 3c 24 0a                ! 00bd  cmp byte ptr [r12], 0x0a  end of the line?
+0f 85 >comment                ! 00c2  jne comment               .
+e9 >statement                 ! 00c8  jmp statement             .
+:return
+c3                            ! 00cd  ret                       .
+
+:blanks   ! r12 = next character that is no space or tab
+41 0f b6 04 24                ! 00ce  movzx eax, byte ptr [r12] .
+83 f8 20                      ! 00d3  cmp eax, 0x20             space?
+0f 84 >blank                  ! 00d6  je blank                  .
+83 f8 09                      ! 00dc  cmp eax, 9                tab?
+0f 85 >return                 ! 00df  jne return                .
+:blank
+49 ff c4                      ! 00e5  inc r12                   .
+e9 >blanks                    ! 00e8  jmp blanks                .
+
+:word_end   ! r12 = behind the present word
+41 80 3c 24 20                ! 00ed  cmp byte ptr [r12], 0x20  .
+0f 8e >return                 ! 00f2  jle return                .
+49 ff c4                      ! 00f8  inc r12                   .
+e9 >word_end                  ! 00fb  jmp word_end              .
+
+:write   ! r8 = byte, written in the second pass only
+48 ff c3                      ! 0100  inc rbx                   position
+45 85 ed                      ! 0103  test r13d, r13d           first pass?
+0f 84 >return                 ! 0106  jz return                 .
+41 ff 66 08                   ! 010c  jmp qword ptr [r14+8]     write
+
+! Statements other than instructions
+
+:text   ! the characters between the quotes
+49 ff c4                      ! 0110  inc r12                   .
+45 0f b6 04 24                ! 0113  movzx r8d, byte ptr [r12] .
+41 83 f8 0a                   ! 0118  cmp r8d, 0x0a             end of the line: the quote is missing
+0f 84 >error                  ! 011c  je error                  .
+41 83 f8 22                   ! 0122  cmp r8d, 0x22             closing quote?
+0f 84 >skip                   ! 0126  je skip                   .
+e8 >write                     ! 012c  call write                .
+e9 >text                      ! 0131  jmp text                  .
+
+:byte_statement
+41 80 7c 24 01 20             ! 0136  cmp byte ptr [r12+1], 0x20a single character
+0f 8e >error                  ! 013c  jle error                 .
+4c 89 e6                      ! 0142  mov rsi, r12              .
+e8 >number                    ! 0145  call number               rax = value
+41 89 c0                      ! 014a  mov r8d, eax              .
+e8 >write                     ! 014d  call write                .
+e8 >word_end                  ! 0152  call word_end             .
+e9 >statement                 ! 0157  jmp statement             .
+
+:distance_statement   ! > and a name
+49 ff c4                      ! 015c  inc r12                   .
+4c 89 e6                      ! 015f  mov rsi, r12              .
+e8 >distance                  ! 0162  call distance             .
+e8 >word_end                  ! 0167  call word_end             .
+e9 >statement                 ! 016c  jmp statement             .
+
+:define   ! the name stands for this position
+49 ff c4                      ! 0171  inc r12                   .
+4c 89 e6                      ! 0174  mov rsi, r12              .
+e8 >word_end                  ! 0177  call word_end             .
+45 85 ed                      ! 017c  test r13d, r13d           second pass?
+0f 85 >statement              ! 017f  jnz statement             .
+e8 >find                      ! 0185  call find                 rdi = entry
+48 83 3f 00                   ! 018a  cmp qword ptr [rdi], 0    known already?
+0f 85 >error_name             ! 018e  jne error_name            .
+48 89 37                      ! 0194  mov [rdi], rsi            note it
+48 89 5f 08                   ! 0197  mov [rdi+8], rbx          .
+ff 85 f8 ff 7f 00             ! 019b  inc dword ptr [rbp+0x7ffff8]number of names, kept in the last entry
+81 bd f8 ff 7f 00 80 1a 06 00 ! 01a1  cmp dword ptr [rbp+0x7ffff8], 400000too many?
+0f 87 >error_name             ! 01ab  ja error_name             .
+e9 >statement                 ! 01b1  jmp statement             .
+
+! Instructions: find the row, find the operands, follow the pattern
+
+:instruction
+48 8d 3d >table               ! 01b6  lea rdi, [rip+table]      rdi = row
+:row
+4c 89 e6                      ! 01bd  mov rsi, r12              compare the word with the name of the row
+:row_character
+0f b6 06                      ! 01c0  movzx eax, byte ptr [rsi] .
+83 f8 20                      ! 01c3  cmp eax, 0x20             end of the word?
+0f 8e >row_end                ! 01c6  jle row_end               .
+3a 07                         ! 01cc  cmp al, [rdi]             .
+0f 85 >row_next               ! 01ce  jne row_next              .
+48 ff c6                      ! 01d4  inc rsi                   .
+48 ff c7                      ! 01d7  inc rdi                   .
+e9 >row_character             ! 01da  jmp row_character         .
+:row_end
+80 3f 20                      ! 01df  cmp byte ptr [rdi], 0x20  end of the name of the row, too?
+0f 84 >found                  ! 01e2  je found                  .
+:row_next   ! skip to the zero at the end of the name, then over the pattern
+80 3f 20                      ! 01e8  cmp byte ptr [rdi], 0x20  .
+0f 84 >row_length             ! 01eb  je row_length             .
+48 ff c7                      ! 01f1  inc rdi                   .
+e9 >row_next                  ! 01f4  jmp row_next              .
+:row_length
+0f b6 47 01                   ! 01f9  movzx eax, byte ptr [rdi+1]length of the rest of the row
+48 8d 7c 07 02                ! 01fd  lea rdi, [rdi+rax+2]      next row
+80 3f 00                      ! 0202  cmp byte ptr [rdi], 0     end of the table?
+0f 85 >row                    ! 0205  jne row                   .
+e9 >error                     ! 020b  jmp error                 unknown word
+
+:found
+e8 >word_end                  ! 0210  call word_end             .
+45 31 c9                      ! 0215  xor r9d, r9d              no operands yet
+45 31 d2                      ! 0218  xor r10d, r10d            .
+45 31 db                      ! 021b  xor r11d, r11d            .
+0f b6 4f 02                   ! 021e  movzx ecx, byte ptr [rdi+2]number of operands
+:operand
+e8 >blanks                    ! 0222  call blanks               eax = next character
+85 c9                         ! 0227  test ecx, ecx             all found?
+0f 84 >operands_done          ! 0229  jz operands_done          .
+83 f8 0a                      ! 022f  cmp eax, 0x0a             end of the line: one is missing
+0f 84 >error                  ! 0232  je error                  .
+4d 89 d1                      ! 0238  mov r9, r10               the last three operands move up
+4d 89 da                      ! 023b  mov r10, r11              .
+4d 89 e3                      ! 023e  mov r11, r12              .
+e8 >word_end                  ! 0241  call word_end             .
+ff c9                         ! 0246  dec ecx                   .
+e9 >operand                   ! 0248  jmp operand               .
+:operands_done   ! r11 = last operand, r10 the one before, r9 the one before
+83 f8 0a                      ! 024d  cmp eax, 0x0a             nothing may follow
+0f 84 >operands_order         ! 0250  je operands_order         .
+83 f8 21                      ! 0256  cmp eax, 0x21             except a comment
+0f 85 >error                  ! 0259  jne error                 .
+:operands_order   ! now r9 = first, r10 = second, r11 = third operand
+0f b6 4f 02                   ! 025f  movzx ecx, byte ptr [rdi+2]number of operands
+83 f9 03                      ! 0263  cmp ecx, 3                .
+0f 83 >pattern_start          ! 0266  jae pattern_start         .
+4d 89 d1                      ! 026c  mov r9, r10               .
+4d 89 da                      ! 026f  mov r10, r11              .
+83 f9 02                      ! 0272  cmp ecx, 2                .
+0f 83 >pattern_start          ! 0275  jae pattern_start         .
+4d 89 d1                      ! 027b  mov r9, r10               .
+:pattern_start
+48 83 c7 03                   ! 027e  add rdi, 3                pattern of the row
+
+! Items of a pattern:
+!   1 v      the byte v
+!   2 v f g  the byte v + f * (number of the first register) + g * (number of the second register)
+!   3 n      operand n as a number of 4 bytes      4 n   operand n as a number of 8 bytes
+!   5 n      distance to the name in operand n     6 n   as many zeros as operand n says
+!   0        end
+
+:pattern
+0f b6 07                      ! 0282  movzx eax, byte ptr [rdi] kind of the item
+48 ff c7                      ! 0285  inc rdi                   .
+85 c0                         ! 0288  test eax, eax             end?
+0f 84 >statement              ! 028a  jz statement              .
+44 0f b6 07                   ! 0290  movzx r8d, byte ptr [rdi] v or n
+48 ff c7                      ! 0294  inc rdi                   .
+ff c8                         ! 0297  dec eax                   1: byte
+0f 84 >pattern_byte           ! 0299  jz pattern_byte           .
+ff c8                         ! 029f  dec eax                   2: byte with registers
+0f 84 >pattern_registers      ! 02a1  jz pattern_registers      .
+49 8d 31                      ! 02a7  lea rsi, [r9]             otherwise the operand n
+41 ff c8                      ! 02aa  dec r8d                   .
+0f 84 >operand_chosen         ! 02ad  jz operand_chosen         .
+4c 89 d6                      ! 02b3  mov rsi, r10              .
+41 ff c8                      ! 02b6  dec r8d                   .
+0f 84 >operand_chosen         ! 02b9  jz operand_chosen         .
+4c 89 de                      ! 02bf  mov rsi, r11              .
+:operand_chosen
+57                            ! 02c2  push rdi                  .
+ff c8                         ! 02c3  dec eax                   3: number of 4 bytes
+0f 84 >pattern_number_4       ! 02c5  jz pattern_number_4       .
+ff c8                         ! 02cb  dec eax                   4: number of 8 bytes
+0f 84 >pattern_number_8       ! 02cd  jz pattern_number_8       .
+ff c8                         ! 02d3  dec eax                   5: distance
+0f 84 >pattern_distance       ! 02d5  jz pattern_distance       .
+e8 >number                    ! 02db  call number               6: zeros
+48 89 c1                      ! 02e0  mov rcx, rax              .
+:pattern_zero
+48 ff c9                      ! 02e3  dec rcx                   .
+0f 88 >pattern_continue       ! 02e6  js pattern_continue       .
+45 31 c0                      ! 02ec  xor r8d, r8d              .
+51                            ! 02ef  push rcx                  .
+e8 >write                     ! 02f0  call write                .
+59                            ! 02f5  pop rcx                   .
+e9 >pattern_zero              ! 02f6  jmp pattern_zero          .
+:pattern_number_4
+e8 >number                    ! 02fb  call number               .
+48 89 c1                      ! 0300  mov rcx, rax              more than 32 bits?
+48 c1 e9 20                   ! 0303  shr rcx, 32               .
+0f 85 >error_name             ! 0307  jnz error_name            .
+b9 04 00 00 00                ! 030d  mov ecx, 4                .
+e8 >write_number              ! 0312  call write_number         .
+e9 >pattern_continue          ! 0317  jmp pattern_continue      .
+:pattern_number_8
+e8 >number                    ! 031c  call number               .
+b9 08 00 00 00                ! 0321  mov ecx, 8                .
+e8 >write_number              ! 0326  call write_number         .
+e9 >pattern_continue          ! 032b  jmp pattern_continue      .
+:pattern_distance
+e8 >distance                  ! 0330  call distance             .
+:pattern_continue
+5f                            ! 0335  pop rdi                   .
+e9 >pattern                   ! 0336  jmp pattern               .
+:pattern_byte
+57                            ! 033b  push rdi                  .
+e8 >write                     ! 033c  call write                .
+e9 >pattern_continue          ! 0341  jmp pattern_continue      .
+:pattern_registers
+4c 89 ce                      ! 0346  mov rsi, r9               first register
+e8 >register                  ! 0349  call register             eax = number
+0f b6 0f                      ! 034e  movzx ecx, byte ptr [rdi] factor f
+0f af c1                      ! 0351  imul eax, ecx             .
+41 01 c0                      ! 0354  add r8d, eax              .
+80 7f 01 00                   ! 0357  cmp byte ptr [rdi+1], 0   is the second one used?
+0f 84 >registers_done         ! 035b  je registers_done         .
+4c 89 d6                      ! 0361  mov rsi, r10              second register
+e8 >register                  ! 0364  call register             .
+0f b6 4f 01                   ! 0369  movzx ecx, byte ptr [rdi+1]factor g
+0f af c1                      ! 036d  imul eax, ecx             .
+41 01 c0                      ! 0370  add r8d, eax              .
+:registers_done
+48 83 c7 02                   ! 0373  add rdi, 2                .
+e9 >pattern_byte              ! 0377  jmp pattern_byte          .
+
+! Operands, rsi = address of the word
+
+:register   ! eax = number of the register
+80 3e 74                      ! 037c  cmp byte ptr [rsi], 0x74  letter t
+0f 85 >error_name             ! 037f  jne error_name            .
+0f b6 46 01                   ! 0385  movzx eax, byte ptr [rsi+1].
+83 e8 30                      ! 0389  sub eax, 0x30             digit 0 to 7
+83 f8 07                      ! 038c  cmp eax, 7                .
+0f 87 >error_name             ! 038f  ja error_name             .
+80 7e 02 20                   ! 0395  cmp byte ptr [rsi+2], 0x20nothing behind it
+0f 8f >error_name             ! 0399  jg error_name             .
+c3                            ! 039f  ret                       .
+
+:number   ! rax = value of a hexadecimal word of 1 to 16 digits
+48 89 f2                      ! 03a0  mov rdx, rsi              next digit
+31 c0                         ! 03a3  xor eax, eax              value
+b9 10 00 00 00                ! 03a5  mov ecx, 16               digits allowed
+:digit
+44 0f b6 02                   ! 03aa  movzx r8d, byte ptr [rdx] .
+41 83 f8 20                   ! 03ae  cmp r8d, 0x20             end?
+0f 8e >number_end             ! 03b2  jle number_end            .
+41 83 e8 30                   ! 03b8  sub r8d, 0x30             0 to 9?
+41 83 f8 09                   ! 03bc  cmp r8d, 9                .
+0f 86 >digit_value            ! 03c0  jbe digit_value           .
+41 83 e8 31                   ! 03c6  sub r8d, 0x31             a to f?
+41 83 f8 05                   ! 03ca  cmp r8d, 5                .
+0f 87 >error_name             ! 03ce  ja error_name             .
+41 83 c0 0a                   ! 03d4  add r8d, 10               .
+:digit_value
+48 c1 e0 04                   ! 03d8  shl rax, 4                .
+4c 01 c0                      ! 03dc  add rax, r8               .
+48 ff c2                      ! 03df  inc rdx                   .
+ff c9                         ! 03e2  dec ecx                   .
+0f 89 >digit                  ! 03e4  jns digit                 .
+e9 >error_name                ! 03ea  jmp error_name            too long
+:number_end
+48 39 f2                      ! 03ef  cmp rdx, rsi              no digit at all?
+0f 84 >error_name             ! 03f2  je error_name             .
+c3                            ! 03f8  ret                       .
+
+:write_number   ! rax = value, ecx = bytes, the lowest first
+44 0f b6 c0                   ! 03f9  movzx r8d, al             .
+50                            ! 03fd  push rax                  .
+51                            ! 03fe  push rcx                  .
+e8 >write                     ! 03ff  call write                .
+59                            ! 0404  pop rcx                   .
+58                            ! 0405  pop rax                   .
+48 c1 e8 08                   ! 0406  shr rax, 8                .
+ff c9                         ! 040a  dec ecx                   .
+0f 85 >write_number           ! 040c  jnz write_number          .
+c3                            ! 0412  ret                       .
+
+:distance   ! write the distance from behind these 4 bytes to a name
+31 c0                         ! 0413  xor eax, eax              value in the first pass, where only the length counts
+b9 04 00 00 00                ! 0415  mov ecx, 4                four bytes
+45 85 ed                      ! 041a  test r13d, r13d           .
+0f 84 >write_number           ! 041d  jz write_number           .
+e8 >find                      ! 0423  call find                 rdi = entry
+48 83 3f 00                   ! 0428  cmp qword ptr [rdi], 0    unknown?
+0f 84 >error_name             ! 042c  je error_name             .
+48 8b 47 08                   ! 0432  mov rax, [rdi+8]          position of the name
+48 29 d8                      ! 0436  sub rax, rbx              minus the position behind the 4 bytes
+48 83 e8 04                   ! 0439  sub rax, 4                .
+b9 04 00 00 00                ! 043d  mov ecx, 4                .
+e9 >write_number              ! 0442  jmp write_number          .
+
+! Names. The hash is h = 31 * h + character. An entry in use by another name sends the search to the next
+
+:find   ! rdi = entry of the name at rsi, or the free one where it belongs
+31 c0                         ! 0447  xor eax, eax              hash
+48 89 f2                      ! 0449  mov rdx, rsi              next character
+:hash
+0f b6 0a                      ! 044c  movzx ecx, byte ptr [rdx] .
+83 f9 20                      ! 044f  cmp ecx, 0x20             end of the name?
+0f 8e >probe                  ! 0452  jle probe                 .
+6b c0 1f                      ! 0458  imul eax, eax, 31         .
+01 c8                         ! 045b  add eax, ecx              .
+48 ff c2                      ! 045d  inc rdx                   .
+e9 >hash                      ! 0460  jmp hash                  .
+:probe
+25 ff ff 07 00                ! 0465  and eax, 0x7ffff          number of the entry
+3d ff ff 07 00                ! 046a  cmp eax, 0x7ffff          the last one holds the number of names
+0f 85 >probe_entry            ! 046f  jne probe_entry           .
+31 c0                         ! 0475  xor eax, eax              .
+:probe_entry
+89 c7                         ! 0477  mov edi, eax              .
+48 c1 e7 04                   ! 0479  shl rdi, 4                .
+48 01 ef                      ! 047d  add rdi, rbp              its address
+48 8b 17                      ! 0480  mov rdx, [rdi]            its name
+48 85 d2                      ! 0483  test rdx, rdx             free?
+0f 84 >return                 ! 0486  jz return                 .
+56                            ! 048c  push rsi                  .
+:compare
+0f b6 0e                      ! 048d  movzx ecx, byte ptr [rsi] .
+83 f9 20                      ! 0490  cmp ecx, 0x20             end of the name?
+0f 8e >compare_end            ! 0493  jle compare_end           .
+3a 0a                         ! 0499  cmp cl, [rdx]             .
+0f 85 >different              ! 049b  jne different             .
+48 ff c6                      ! 04a1  inc rsi                   .
+48 ff c2                      ! 04a4  inc rdx                   .
+e9 >compare                   ! 04a7  jmp compare               .
+:compare_end
+80 3a 20                      ! 04ac  cmp byte ptr [rdx], 0x20  end of the entry, too?
+0f 8f >different              ! 04af  jg different              .
+5e                            ! 04b5  pop rsi                   found
+c3                            ! 04b6  ret                       .
+:different
+5e                            ! 04b7  pop rsi                   .
+ff c0                         ! 04b8  inc eax                   next entry
+e9 >probe                     ! 04ba  jmp probe                 .
+
+:error_name   ! rsi = offending word
+49 89 f4                      ! 04bf  mov r12, rsi              .
+:error   ! show the rest of the line
+45 0f b6 04 24                ! 04c2  movzx r8d, byte ptr [r12] .
+49 ff c4                      ! 04c7  inc r12                   .
+41 ff 56 10                   ! 04ca  call qword ptr [r14+16]   write error byte
+41 83 f8 0a                   ! 04ce  cmp r8d, 0x0a             end of the line?
+0f 85 >error                  ! 04d2  jne error                 .
+6a 01                         ! 04d8  push 1                    status 1
+41 58                         ! 04da  pop r8                    .
+41 ff 56 20                   ! 04dc  call qword ptr [r14+32]   stop, does not return
+
+
+! Table of instructions. A row: name, space, length of the rest, number of operands, pattern, 0.
+! In the descriptions a, b are the first and second operand. The first bytes of an x86-64
+! instruction (4x) choose 64 bits and registers from r8 upwards.
+:table
+
+! Values: t0 to t7 are the registers r8 to r15
+73 65 74 20   ! set             a = number            mov a, number
+   0a 02  01 49  02 b8 01 00  04 02  00
+63 6f 70 79 20   ! copy            a = b                 mov a, b
+   0a 02  01 4d  01 89  02 c0 01 08  00
+61 64 64 20   ! add             a = a + b             add a, b
+   0a 02  01 4d  01 01  02 c0 01 08  00
+61 64 64 5f 6e 75 6d 62 65 72 20   ! add_number      a = a + number        add a, number (32 bits with sign)
+   0c 02  01 49  01 81  02 c0 01 00  03 02  00
+73 75 62 74 72 61 63 74 20   ! subtract        a = a - b             sub a, b
+   0a 02  01 4d  01 29  02 c0 01 08  00
+6d 75 6c 74 69 70 6c 79 20   ! multiply        a = a * b             imul a, b
+   0c 02  01 4d  01 0f  01 af  02 c0 08 01  00
+64 69 76 69 64 65 20   ! divide          a = a / b             mov rax, a. cqo. idiv b. mov a, rax
+   20 02  02 4c 00 00  01 89  02 c0 08 00  01 48  01 99  01 49  01 f7  02 f8 00 01  01 49  01 89  02 c0 01 00  00
+72 65 6d 61 69 6e 64 65 72 20   ! remainder       a = mod(a, b)         mov rax, a. cqo. idiv b. mov a, rdx
+   20 02  02 4c 00 00  01 89  02 c0 08 00  01 48  01 99  01 49  01 f7  02 f8 00 01  01 49  01 89  02 d0 01 00  00
+61 6e 64 20   ! and             a = iand(a, b)        and a, b
+   0a 02  01 4d  01 21  02 c0 01 08  00
+6f 72 20   ! or              a = ior(a, b)         or a, b
+   0a 02  01 4d  01 09  02 c0 01 08  00
+78 6f 72 20   ! xor             a = ieor(a, b)        xor a, b
+   0a 02  01 4d  01 31  02 c0 01 08  00
+73 68 69 66 74 5f 6c 65 66 74 20   ! shift_left      a = a * 2**b          mov rcx, b. shl a, cl
+   12 02  01 4c  01 89  02 c1 00 08  01 49  01 d3  02 e0 01 00  00
+73 68 69 66 74 5f 72 69 67 68 74 20   ! shift_right     a without b low bits  mov rcx, b. shr a, cl
+   12 02  01 4c  01 89  02 c1 00 08  01 49  01 d3  02 e8 01 00  00
+65 78 74 65 6e 64 33 32 20   ! extend32        low 32 bits with sign movsxd a, a
+   0a 01  01 4d  01 63  02 c0 09 00  00
+
+! Comparison: a becomes 1 or 0
+65 71 75 61 6c 20   ! equal           a == b                cmp a, b. sete al. movzx a, al
+   1a 02  01 4d  01 39  02 c0 01 08  01 0f  01 94  01 c0  01 4c  01 0f  01 b6  02 c0 08 00  00
+6c 65 73 73 20   ! less            a < b                 cmp a, b. setl al. movzx a, al
+   1a 02  01 4d  01 39  02 c0 01 08  01 0f  01 9c  01 c0  01 4c  01 0f  01 b6  02 c0 08 00  00
+6c 65 73 73 5f 65 71 75 61 6c 20   ! less_equal      a <= b                cmp a, b. setle al. movzx a, al
+   1a 02  01 4d  01 39  02 c0 01 08  01 0f  01 9e  01 c0  01 4c  01 0f  01 b6  02 c0 08 00  00
+
+! Memory: a = register, b = address, number = offset
+6c 6f 61 64 38 20   ! load8           a = byte              movzx a, byte [b + number]
+   12 03  01 4d  01 0f  01 b6  02 84 08 00  02 20 00 01  03 03  00
+6c 6f 61 64 33 32 20   ! load32          a = 4 bytes with sign movsxd a, dword [b + number]
+   10 03  01 4d  01 63  02 84 08 00  02 20 00 01  03 03  00
+6c 6f 61 64 36 34 20   ! load64          a = 8 bytes           mov a, [b + number]
+   10 03  01 4d  01 8b  02 84 08 00  02 20 00 01  03 03  00
+73 74 6f 72 65 38 20   ! store8          byte = a              mov byte [b + number], a
+   10 03  01 45  01 88  02 84 08 00  02 20 00 01  03 03  00
+73 74 6f 72 65 33 32 20   ! store32         4 bytes = a           mov dword [b + number], a
+   10 03  01 45  01 89  02 84 08 00  02 20 00 01  03 03  00
+73 74 6f 72 65 36 34 20   ! store64         8 bytes = a           mov [b + number], a
+   10 03  01 4d  01 89  02 84 08 00  02 20 00 01  03 03  00
+61 64 64 72 65 73 73 20   ! address         a = address of a name lea a, [rip + distance]
+   0c 02  01 4c  01 8d  02 05 08 00  05 02  00
+
+! Jumps and calls
+6a 75 6d 70 20   ! jump                                  jmp name
+   06 01  01 e9  05 01  00
+6a 75 6d 70 5f 65 71 75 61 6c 20   ! jump_equal      if a == b             cmp a, b. je name
+   10 03  01 4d  01 39  02 c0 01 08  01 0f  01 84  05 03  00
+6a 75 6d 70 5f 6e 6f 74 5f 65 71 75 61 6c 20   ! jump_not_equal  if a /= b             cmp a, b. jne name
+   10 03  01 4d  01 39  02 c0 01 08  01 0f  01 85  05 03  00
+6a 75 6d 70 5f 6c 65 73 73 20   ! jump_less       if a < b              cmp a, b. jl name
+   10 03  01 4d  01 39  02 c0 01 08  01 0f  01 8c  05 03  00
+6a 75 6d 70 5f 6c 65 73 73 5f 65 71 75 61 6c 20   ! jump_less_equal if a <= b             cmp a, b. jle name
+   10 03  01 4d  01 39  02 c0 01 08  01 0f  01 8e  05 03  00
+6a 75 6d 70 5f 69 73 20   ! jump_is         if a == number        cmp a, number. je name
+   12 03  01 49  01 81  02 f8 01 00  03 02  01 0f  01 84  05 03  00
+6a 75 6d 70 5f 69 73 5f 6e 6f 74 20   ! jump_is_not     if a /= number        cmp a, number. jne name
+   12 03  01 49  01 81  02 f8 01 00  03 02  01 0f  01 85  05 03  00
+63 61 6c 6c 20   ! call                                  call name
+   06 01  01 e8  05 01  00
+63 61 6c 6c 5f 61 64 64 72 65 73 73 20   ! call_address                          call a
+   0a 01  01 41  01 ff  02 d0 01 00  00
+6a 75 6d 70 5f 61 64 64 72 65 73 73 20   ! jump_address                          jmp a
+   0a 01  01 41  01 ff  02 e0 01 00  00
+72 65 74 75 72 6e 20   ! return                                ret
+   04 00  01 c3  00
+
+! Stack
+70 75 73 68 20   ! push                                  push a
+   08 01  01 41  02 50 01 00  00
+70 6f 70 20   ! pop                                   pop a
+   08 01  01 41  02 58 01 00  00
+73 74 61 63 6b 5f 74 6f 20   ! stack_to        a = stack pointer     mov a, rsp
+   0a 01  01 49  01 89  02 e0 01 00  00
+73 74 61 63 6b 5f 66 72 6f 6d 20   ! stack_from      stack pointer = a     mov rsp, a
+   0a 01  01 4c  01 89  02 c4 08 00  00
+72 65 73 65 72 76 65 20   ! reserve         number of bytes       sub rsp, number
+   0a 01  01 48  01 81  01 ec  03 01  00
+64 72 6f 70 20   ! drop            number of bytes       add rsp, number
+   0a 01  01 48  01 81  01 c4  03 01  00
+
+! Data
+7a 65 72 6f 73 20   ! zeros           number of zero bytes
+   04 01  06 01  00
+00   ! end of the table

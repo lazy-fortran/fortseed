@@ -13,7 +13,7 @@ work=$build/tests
 mkdir -p "$work"
 passed=0
 failed=0
-run() { "$build/starter" "$1"; }
+run() { $RUN "$1"; }
 result() { # NAME CONDITION
     if [ "$2" = 0 ]; then passed=$((passed + 1)); else failed=$((failed + 1)); echo "FAIL: $1"; fi
 }
@@ -25,7 +25,7 @@ translate() { # SOURCE PROGRAM, errors go to PROGRAM.error
             cat "$2.a2" chain/runtime.a2 | run "$build/a2" > "$2" 2>> "$2.error" ;;
     esac
 }
-for source in "$here"/a1/*.a1 "$here"/a2/*.a2 "$here"/f[01]/*.f90; do
+for source in "$here"/a1/*.a1 "$here/$(basename "$build")"/a1/*.a1 "$here"/a2/*.a2 "$here"/f[01]/*.f90; do
     base=${source%.*}
     name=$(basename "$(dirname "$source")")/$(basename "$base")
     program=$work/$(echo "$name" | tr / _)
@@ -45,7 +45,7 @@ for source in "$here"/a1/*.a1 "$here"/a2/*.a2 "$here"/f[01]/*.f90; do
     expected_status=0
     [ -f "$base.input" ] && input=$base.input
     [ -f "$base.status" ] && expected_status=$(cat "$base.status")
-    timeout 20 "$build/starter" "$program" < "$input" > "$program.output" 2> "$program.error"
+    timeout 20 $RUN "$program" < "$input" > "$program.output" 2> "$program.error"
     status=$?
     cmp -s "$program.output" "$base.expected" && [ $status = "$expected_status" ]
     result "$name" $?
