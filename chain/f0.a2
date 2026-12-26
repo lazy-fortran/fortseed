@@ -1,0 +1,2237 @@
+! F0: translates Small, a subset of Fortran, to A2.
+! Definition of the language: small.md of the repository standard.
+!
+! One pass over the text. The parser calls itself along the structure of the program and writes the
+! instructions while it reads. The value of every expression arrives in t0 of the program.
+!
+! The program of the user:
+!   t6 = variables of the main program. The first 8 bytes hold the table of operations.
+!   t7 = frame of the present procedure: t7 - 8 * n holds the limit of the loop at depth n, 8 at most,
+!        below are the local variables, t7 + 10 and up the arguments.
+!   An argument is 16 bytes: the address of the variable, then the length of a text.
+!   A value that is no variable is stored in the second part, and the address points there.
+!   Integers have 4 bytes, characters 1. Labels: x_NAME external, p_NAME procedure, lNUMBER else.
+!
+! F0 itself:
+!   t7 = next character, t6 = variables:
+!     0 table of operations    8 name of the program: address    a0 and length
+!    10 token: kind           18 value      20 address of its first character   28 length
+!    38 number of symbols     40 next free place of a variable of the main program
+!    48 size of the frame     50 next label            58 label at the end of the procedure
+!    60 label for cycle, the next one is for exit      68 depth of loops
+!    70 first symbol of the procedure     78 number of procedures
+!    80 declaration: type     88 declaration: attribute   90 present procedure   98 symbol of its result
+!    1000 symbols, 41000 procedures, 81000 source text
+!
+! Kinds of tokens: 0 end of line, 1 name, 2 number, 3 text, 4 symbol, 5 end of file
+! Symbol, 40 bytes: 0 name  8 length  10 class  18 type  20 place or value  28 size of an array  30 attribute
+!   class: 1 variable of the main program, 2 local variable, 3 dummy argument, 4 constant, 5 dummy text
+!   type: 1 integer, 2 character, 3 result of a comparison
+!   attribute: 0 none, 1 parameter, 2 intent(in), 3 intent(out) or intent(inout)
+! Procedure, 40 bytes: 0 name  8 length  10 class: 1 subroutine, 2 function, 3 external
+!   18 signature: 1, then 2 bits for the type of each argument   20 defined
+
+! ====== Main program ======
+
+copy t5 t0                    ! table of operations
+set t0 500000                 ! 5 MB of memory
+load64 t1 t5 18
+call_address t1
+copy t6 t0
+store64 t5 t6 0
+set t0 1
+store64 t0 t6 50              ! first label
+set t0 8
+store64 t0 t6 40              ! first variable behind the table of operations
+call read_source
+call next
+call skip_lines
+call expect_name
+"program" 00
+load64 t0 t6 20               ! keep the name
+store64 t0 t6 8
+load64 t0 t6 28
+store64 t0 t6 a0
+call name_token
+call end_of_line
+call expect_name
+"implicit" 00
+call expect_name
+"none" 00
+call end_of_line
+call emit
+"jump start;" 00
+call declarations
+call emit
+":main;push t7;stack_to t7;reserve 40;" 00
+call new_label
+store64 t0 t6 58              ! end of the main program
+call block
+call end_of_procedure
+call is_name
+"contains" 00
+jump_is t0 0 program_end
+call next
+call end_of_line
+:procedures
+call is_name
+"end" 00
+jump_is t0 1 program_end
+call procedure
+jump procedures
+:program_end
+call expect_name
+"end" 00
+call expect_name
+"program" 00
+load64 t2 t6 8                ! the same name again
+load64 t3 t6 a0
+call expect_same_name
+call end_of_line
+load64 t0 t6 10
+jump_is t0 5 all_read
+call error
+"text behind the end of the program" 00
+:all_read
+call check_procedures
+load64 t1 t6 40               ! size of the variables
+call emit
+":start;copy t5 t0;set t0 #;load64 t1 t5 18;call_address t1;copy t6 t0;" 00
+call emit
+"store64 t5 t6 0;call main;set t0 0;" 00
+call emit_stop
+set t0 0
+:stop                         ! t0 = status
+load64 t1 t6 0
+load64 t1 t1 20
+call_address t1
+
+:read_source                  ! t7 = first character. A zero stands behind the text
+copy t7 t6
+add_number t7 81000
+copy t4 t7                    ! next place
+copy t3 t6
+add_number t3 4fff00          ! last place
+load64 t2 t6 0
+load64 t2 t2 0                ! operation: read byte
+:read_next
+call_address t2
+jump_is t0 ffffffff read_done
+store8 t0 t4 0
+add_number t4 1
+jump_less t4 t3 read_next
+call error
+"source too long" 00
+:read_done
+set t0 a                      ! the last line has an end, too
+store8 t0 t4 0
+return
+
+! ====== Output. The text stands behind the call and ends with 0 ======
+! ;  end of line          %  t1 with 8 digits      #  t1 with 16 digits
+! @  t2 with one digit    *  name at t3 with length t4
+! All registers but t5 are kept.
+
+:emit
+pop t5                        ! address of the text
+push t0
+:emit_next
+load8 t0 t5 0
+add_number t5 1
+jump_is t0 0 emit_end
+jump_is t0 3b emit_line
+jump_is t0 25 emit_8
+jump_is t0 23 emit_16
+jump_is t0 40 emit_digit
+jump_is t0 2a emit_name
+call put
+jump emit_next
+:emit_end
+pop t0
+jump_address t5               ! continue behind the text
+:emit_line
+set t0 a
+call put
+jump emit_next
+:emit_digit
+copy t0 t2
+call put_digit
+jump emit_next
+:emit_8
+push t2
+set t2 1c                     ! position of the first digit
+jump emit_hexadecimal
+:emit_16
+push t2
+set t2 3c
+:emit_hexadecimal
+copy t0 t1
+shift_right t0 t2
+push t1
+set t1 f
+and t0 t1
+pop t1
+call put_digit
+add_number t2 fffffffc        ! next digit
+jump_is_not t2 fffffffc emit_hexadecimal
+pop t2
+jump emit_next
+:emit_name
+push t3
+push t4
+:emit_character
+jump_is t4 0 emit_name_end
+load8 t0 t3 0
+call put
+add_number t3 1
+add_number t4 ffffffff
+jump emit_character
+:emit_name_end
+pop t4
+pop t3
+jump emit_next
+
+:put_digit                    ! t0 = 0 to f
+push t1
+set t1 9
+jump_less_equal t0 t1 put_decimal
+add_number t0 27              ! a to f
+:put_decimal
+add_number t0 30
+pop t1
+:put                          ! t0 = character
+push t5
+load64 t5 t6 0
+load64 t5 t5 8
+call_address t5
+pop t5
+return
+
+:emit_stop                    ! instructions that stop with the status in t0
+call emit
+"load64 t1 t6 0;load64 t1 t1 20;call_address t1;" 00
+return
+
+:new_label                    ! t0 = number
+load64 t0 t6 50
+push t0
+add_number t0 1
+store64 t0 t6 50
+pop t0
+return
+
+! ====== Errors: line number, reason behind the call, line of the text ======
+
+:error
+pop t5                        ! address of the reason
+load64 t2 t6 20               ! token
+copy t1 t6
+add_number t1 81000           ! next character of the text
+copy t3 t1                    ! start of the present line
+set t4 1                      ! its number
+:find_line
+jump_equal t1 t2 line_found
+load8 t0 t1 0
+add_number t1 1
+jump_is_not t0 a find_line
+copy t3 t1
+add_number t4 1
+jump find_line
+:line_found
+push t3
+address t3 word_line
+call show
+copy t0 t4
+call show_number
+address t3 word_colon
+call show
+copy t3 t5
+call show
+address t3 word_colon
+call show
+pop t3
+:show_line
+load8 t0 t3 0
+call put_error
+add_number t3 1
+jump_is_not t0 a show_line
+set t0 1
+jump stop
+
+:word_line
+"line " 00
+:word_colon
+": " 00
+
+:show                         ! text at t3 up to 0
+load8 t0 t3 0
+jump_is t0 0 show_end
+call put_error
+add_number t3 1
+jump show
+:show_end
+return
+
+:show_number                  ! t0 in decimal digits
+set t1 a
+copy t2 t0
+divide t0 t1
+remainder t2 t1
+push t2
+jump_is t0 0 show_last
+call show_number
+:show_last
+pop t0
+add_number t0 30
+:put_error
+load64 t1 t6 0
+load64 t1 t1 10
+call_address t1
+return
+
+! ====== Tokens ======
+
+:next                         ! read the next token
+load8 t0 t7 0
+store64 t7 t6 20              ! address, also for errors
+jump_is t0 20 next_blank
+jump_is t0 9 next_blank
+jump_is t0 21 next_comment
+jump_is t0 26 next_continued
+jump_is t0 a next_line_end
+jump_is t0 0 next_file_end
+jump_is t0 22 next_text
+jump_is t0 27 next_text
+jump_is t0 2e next_operator
+call is_digit
+jump_is t1 1 next_number
+call is_letter
+jump_is t1 1 next_name
+jump next_symbol
+
+:next_blank
+add_number t7 1
+jump next
+
+:next_comment                 ! up to the end of the line
+add_number t7 1
+load8 t0 t7 0
+jump_is_not t0 a next_comment
+jump next
+
+:next_continued               ! only blanks or a comment may follow
+add_number t7 1
+load8 t0 t7 0
+jump_is t0 20 next_continued
+jump_is t0 21 continued_comment
+jump_is t0 a continued_line
+call error
+"text behind &" 00
+:continued_comment
+add_number t7 1
+load8 t0 t7 0
+jump_is_not t0 a continued_comment
+:continued_line
+add_number t7 1
+jump next
+
+:next_line_end
+set t0 0
+store64 t0 t6 10
+add_number t7 1
+return
+
+:next_file_end
+set t0 5
+store64 t0 t6 10
+return
+
+:is_digit                     ! t1 = 1 for 0 to 9, keeps t0
+set t1 2f
+less t1 t0
+set t2 39
+jump_less_equal t0 t2 class_done
+:class_no
+set t1 0
+:class_done
+return
+
+:is_letter                    ! t1 = 1 for a to z, keeps t0
+set t1 60
+less t1 t0
+set t2 7a
+jump_less_equal t0 t2 class_done
+jump class_no
+
+:next_number                  ! value up to 2**31 - 1
+set t3 0
+set t5 7fffffff
+:number_digit
+load8 t0 t7 0
+call is_digit
+jump_is t1 0 number_end
+set t1 a
+multiply t3 t1
+add t3 t0
+add_number t3 ffffffd0        ! minus character 0
+add_number t7 1
+jump_less_equal t3 t5 number_digit
+call error
+"number too large" 00
+:number_end
+store64 t3 t6 18
+set t0 2
+store64 t0 t6 10
+return
+
+:next_name                    ! letters, digits and _
+add_number t7 1
+load8 t0 t7 0
+jump_is t0 5f next_name
+call is_letter
+jump_is t1 1 next_name
+call is_digit
+jump_is t1 1 next_name
+load64 t0 t6 20
+copy t1 t7
+subtract t1 t0
+store64 t1 t6 28              ! length
+set t0 3f
+jump_less_equal t1 t0 name_length_right
+call error
+"name too long" 00
+:name_length_right
+set t0 1
+store64 t0 t6 10
+return
+
+:next_text                    ! t0 = quote. A doubled quote stands for one
+store64 t0 t6 18
+copy t3 t0
+add_number t7 1
+store64 t7 t6 20              ! first character of the text
+set t4 0                      ! length
+:text_character
+load8 t0 t7 0
+add_number t7 1
+jump_is t0 a text_open
+jump_not_equal t0 t3 text_count
+load8 t1 t7 0                 ! end of the text or doubled quote?
+jump_not_equal t1 t3 text_end
+add_number t7 1
+:text_count
+add_number t4 1
+jump text_character
+:text_open
+call error
+"closing quote missing" 00
+:text_end
+store64 t4 t6 28
+set t0 3
+store64 t0 t6 10
+return
+
+:next_operator                ! .and. .or. .not., value: point and first letter
+load8 t0 t7 1
+jump_is t0 61 operator_and
+jump_is t0 6f operator_or
+jump_is t0 6e operator_not
+jump unknown_character
+:operator_and
+address t2 text_and
+jump operator_compare
+:operator_or
+address t2 text_or
+jump operator_compare
+:operator_not
+address t2 text_not
+:operator_compare
+load8 t1 t2 0
+jump_is t1 0 operator_found
+load8 t3 t7 0
+jump_not_equal t1 t3 unknown_character
+add_number t2 1
+add_number t7 1
+jump operator_compare
+:operator_found
+add_number t0 2e00
+jump symbol_done
+
+:text_and
+".and." 00
+:text_or
+".or." 00
+:text_not
+".not." 00
+
+:next_symbol                  ! value: the character or both, for == /= <= >= ::
+address t2 single_symbols
+:symbol_search
+load8 t1 t2 0
+jump_is t1 0 unknown_character
+add_number t2 1
+jump_not_equal t1 t0 symbol_search
+add_number t7 1
+load8 t1 t7 0
+jump_is t0 3a symbol_colon
+address t2 before_equal       ! may = follow?
+:symbol_pair
+load8 t3 t2 0
+jump_is t3 0 symbol_done
+add_number t2 1
+jump_not_equal t3 t0 symbol_pair
+jump_is_not t1 3d symbol_done
+jump symbol_two
+:symbol_colon
+jump_is_not t1 3a symbol_done
+:symbol_two
+add_number t7 1
+set t2 8
+shift_left t0 t2
+or t0 t1
+:symbol_done
+store64 t0 t6 18
+set t0 4
+store64 t0 t6 10
+return
+:unknown_character
+call error
+"character not allowed" 00
+
+:single_symbols
+"()+-*/=<>,:" 00
+:before_equal
+"=/<>" 00
+
+! ====== Checks of the present token ======
+
+:is_symbol                    ! t0 = value, result t0 = 1 if the token is this symbol
+load64 t1 t6 18
+equal t0 t1
+load64 t1 t6 10
+jump_is t1 4 is_symbol_end
+set t0 0
+:is_symbol_end
+return
+
+:expect_symbol                ! t0 = value, reads the next token
+call is_symbol
+jump_is t0 1 next
+:syntax
+call error
+"syntax" 00
+
+:compare_name                 ! t5 = text up to 0. t0 = 1 if it is the token, t5 = behind the 0
+load64 t0 t6 10
+load64 t1 t6 20               ! character of the token
+load64 t2 t6 28               ! characters left
+jump_is t0 1 compare_character
+set t0 0
+:compare_character
+load8 t3 t5 0
+add_number t5 1
+jump_is t3 0 compare_end
+jump_is t0 0 compare_character
+jump_is t2 0 compare_different
+load8 t4 t1 0
+jump_not_equal t3 t4 compare_different
+add_number t1 1
+add_number t2 ffffffff
+jump compare_character
+:compare_different
+set t0 0
+jump compare_character        ! to the end of the text
+:compare_end
+jump_is t2 0 compare_done
+set t0 0                      ! the token is longer
+:compare_done
+return
+
+:is_name                      ! t0 = 1 if the token is the name behind the call
+pop t5
+call compare_name
+jump_address t5
+
+:expect_name                  ! the token is the name behind the call. Reads the next one
+pop t5
+call compare_name
+jump_is t0 0 syntax
+push t5
+call next
+return                        ! behind the text
+
+:choose                       ! behind the call: name, 0, distance to a procedure, ..., 0
+pop t5                        ! jumps to the procedure of the token, or behind the list
+:choose_next
+load8 t0 t5 0
+jump_is t0 0 choose_none
+call compare_name
+jump_is t0 1 choose_found
+add_number t5 4
+jump choose_next
+:choose_none
+add_number t5 1
+jump_address t5
+:choose_found
+load32 t0 t5 0                ! distance from behind these 4 bytes
+add_number t5 4
+add t5 t0
+jump_address t5
+
+:name_token                   ! the token must be a name
+load64 t0 t6 10
+jump_is_not t0 1 syntax
+jump next
+
+:end_of_line                  ! the statement ends here. Goes to the next line with text
+load64 t0 t6 10
+jump_is_not t0 0 syntax
+:skip_lines
+load64 t0 t6 10
+jump_is_not t0 0 lines_skipped
+call next
+jump skip_lines
+:lines_skipped
+return
+
+:expect_same_name             ! the token is the name at t2 with length t3
+load64 t0 t6 10
+jump_is_not t0 1 syntax
+load64 t0 t6 20
+load64 t1 t6 28
+call same_name
+jump_is t0 0 syntax
+jump next
+
+:same_name                    ! name at t0 with length t1, name at t2 with length t3: t0 = 1 if equal
+jump_not_equal t1 t3 names_differ
+:same_character
+jump_is t1 0 names_equal
+load8 t4 t0 0
+load8 t5 t2 0
+jump_not_equal t4 t5 names_differ
+add_number t0 1
+add_number t2 1
+add_number t1 ffffffff
+jump same_character
+:names_equal
+set t0 1
+return
+:names_differ
+set t0 0
+return
+
+! ====== Symbols and procedures ======
+
+:find                         ! t0 = symbol with the name of the token, the last one first, or 0
+load64 t1 t6 38
+copy t0 t6
+add_number t0 1000
+jump search
+:find_procedure               ! t0 = procedure with the name of the token or 0
+load64 t1 t6 78
+copy t0 t6
+add_number t0 41000
+:search                       ! t0 = first entry, t1 = number of entries
+copy t2 t1
+set t3 6
+shift_left t2 t3
+add t2 t0                     ! behind the last entry
+:search_next
+jump_equal t0 t2 search_none
+add_number t2 ffffffc0        ! 40 bytes each
+push t0
+push t2
+load64 t0 t6 20
+load64 t1 t6 28
+load64 t3 t2 8
+load64 t2 t2 0
+call same_name
+copy t1 t0
+pop t2
+pop t0
+jump_is t1 0 search_next
+copy t0 t2
+return
+:search_none
+set t0 0
+return
+
+:new_symbol                   ! t0 = new symbol with the name of the token
+call find
+jump_is t0 0 symbol_new
+load64 t1 t6 70               ! a variable of the main program may be hidden
+set t2 6
+shift_left t1 t2
+add t1 t6
+add_number t1 1000            ! first symbol of the procedure
+jump_less t0 t1 symbol_new
+call error
+"name declared twice" 00
+:symbol_new
+load64 t0 t6 38
+set t1 ff0
+jump_less t0 t1 symbol_fits
+call error
+"too many names" 00
+:symbol_fits
+copy t1 t0
+add_number t1 1
+store64 t1 t6 38
+copy t1 t6
+add_number t1 1000
+:entry_start                  ! t0 = number, t1 = table: clears the entry and sets its name
+set t2 6
+shift_left t0 t2
+add t0 t1
+load64 t1 t6 20
+store64 t1 t0 0
+load64 t1 t6 28
+store64 t1 t0 8
+set t1 0
+store64 t1 t0 10
+store64 t1 t0 18
+store64 t1 t0 20
+store64 t1 t0 28
+store64 t1 t0 30
+return
+
+:use_procedure                ! t0 = procedure with the name of the token, a new one if unknown
+call find_procedure
+jump_is t0 0 procedure_new
+return
+:procedure_new
+load64 t0 t6 78
+set t1 ff0
+jump_less t0 t1 procedure_fits
+call error
+"too many procedures" 00
+:procedure_fits
+copy t1 t0
+add_number t1 1
+store64 t1 t6 78
+copy t1 t6
+add_number t1 41000
+jump entry_start
+
+:check_procedures             ! every procedure in use has to be defined
+load64 t1 t6 78
+copy t0 t6
+add_number t0 41000
+:check_procedure
+jump_is t1 0 checked
+load64 t2 t0 20
+jump_is t2 0 undefined
+add_number t0 40
+add_number t1 ffffffff
+jump check_procedure
+:checked
+return
+:undefined
+load64 t3 t0 0
+load64 t4 t0 8
+:undefined_character
+jump_is t4 0 undefined_shown
+load8 t0 t3 0
+call put_error
+add_number t3 1
+add_number t4 ffffffff
+jump undefined_character
+:undefined_shown
+address t3 word_undefined
+call show
+set t0 1
+jump stop
+:word_undefined
+": procedure not defined" 0a 00
+
+! ====== Declarations ======
+
+:declarations                 ! up to the first line that is none
+call choose
+"integer" 00 >declare_integer
+"character" 00 >declare_character
+"external" 00 >declare_external
+00
+return
+
+:declare_external
+call next
+set t0 3a3a
+call expect_symbol
+:external_name
+call use_procedure
+load64 t1 t0 10
+jump_is_not t1 0 external_known   ! in the main program and again in a procedure is allowed
+set t1 3
+store64 t1 t0 10              ! external
+set t1 5
+store64 t1 t0 18              ! one integer
+set t1 1
+store64 t1 t0 20              ! needs no definition
+:external_known
+load64 t1 t0 10
+jump_is_not t1 3 syntax
+call name_token
+set t0 2c
+call is_symbol
+jump_is t0 0 declaration_end
+call next
+jump external_name
+
+:declare_integer
+call next
+set t0 1
+store64 t0 t6 80              ! type
+jump attributes
+:declare_character
+call next
+set t0 28
+call expect_symbol
+call expect_name
+"len" 00
+set t0 3d
+call expect_symbol
+set t1 2                      ! type character
+set t0 2a
+push t1
+call is_symbol
+pop t1
+jump_is t0 0 character_one
+set t1 4                      ! any length: only for a dummy argument
+jump character_length
+:character_one
+load64 t0 t6 10
+jump_is_not t0 2 syntax
+load64 t0 t6 18
+jump_is_not t0 1 syntax
+:character_length
+store64 t1 t6 80
+call next
+set t0 29
+call expect_symbol
+:attributes                   ! nothing, parameter or intent
+set t0 0
+store64 t0 t6 88
+set t0 2c
+call is_symbol
+jump_is t0 0 attributes_done
+call next
+call is_name
+"parameter" 00
+jump_is t0 0 attribute_intent
+call next
+set t0 1
+jump attribute_store
+:attribute_intent
+call expect_name
+"intent" 00
+set t0 28
+call expect_symbol
+call is_name
+"in" 00
+set t1 2
+jump_is t0 1 intent_known
+call is_name
+"out" 00
+set t1 3
+jump_is t0 1 intent_known
+call is_name
+"inout" 00
+set t1 3
+jump_is t0 0 syntax
+:intent_known
+push t1
+call next
+set t0 29
+call expect_symbol
+pop t0
+:attribute_store
+store64 t0 t6 88
+:attributes_done
+set t0 3a3a
+call expect_symbol
+:entity                       ! one name with size or value
+load64 t0 t6 10
+jump_is_not t0 1 syntax
+load64 t0 t6 88
+jump_is t0 1 entity_constant
+call find                     ! dummy argument or result, already entered without type?
+jump_is t0 0 entity_new
+load64 t1 t0 18
+jump_is t1 0 entity_known
+:entity_new
+load64 t1 t6 88
+jump_is_not t1 0 not_dummy
+load64 t1 t6 80
+jump_is t1 4 not_dummy
+call new_symbol
+push t0
+call next
+load64 t1 t6 80
+pop t0
+store64 t1 t0 18              ! type
+push t0
+set t0 28
+call is_symbol
+pop t1                        ! symbol
+jump_is t0 0 entity_place
+push t1
+call next
+call constant                 ! t0 = size, t1 = type
+jump_is_not t1 1 syntax
+set t1 0
+jump_less_equal t0 t1 syntax
+pop t1
+store64 t0 t1 28
+push t1
+set t0 29
+call expect_symbol
+pop t1
+:entity_place                 ! t1 = symbol: bytes = number of elements * size of an element, multiple of 8
+load64 t0 t1 28
+jump_is_not t0 0 entity_bytes
+set t0 1
+:entity_bytes
+load64 t2 t1 18
+jump_is t2 2 entity_round
+add t0 t0                     ! integer: 4 bytes
+add t0 t0
+:entity_round
+add_number t0 7
+set t2 fffffffffffffff8
+and t0 t2
+load64 t2 t6 90               ! in a procedure?
+jump_is t2 0 entity_global
+load64 t3 t6 48               ! the frame grows downwards
+add t3 t0
+store64 t3 t6 48
+set t0 0
+subtract t0 t3
+store64 t0 t1 20
+set t0 2
+store64 t0 t1 10
+jump entity_end
+:entity_global
+load64 t3 t6 40
+store64 t3 t1 20
+add t3 t0
+store64 t3 t6 40
+set t0 1
+store64 t0 t1 10
+jump entity_end
+:entity_known                 ! t0 = symbol of a dummy argument or of the result
+load64 t2 t0 10
+load64 t1 t6 88
+jump_is t2 2 known_result
+jump_is t1 0 syntax           ! a dummy argument needs an intent
+store64 t1 t0 30
+load64 t1 t6 80
+store64 t1 t0 18
+jump_is_not t1 4 known_done
+set t1 5                      ! text
+store64 t1 t0 10
+set t1 2
+store64 t1 t0 18
+load64 t1 t0 30
+jump_is_not t1 2 syntax       ! only intent(in)
+jump known_done
+:known_result
+jump_is_not t1 0 not_dummy
+load64 t1 t6 80
+jump_is_not t1 1 syntax       ! functions are of type integer
+store64 t1 t0 18
+:known_done
+call next
+jump entity_end
+:not_dummy
+call error
+"intent and any length only for dummy arguments" 00
+:entity_constant
+call new_symbol
+push t0
+call next
+set t0 3d
+call expect_symbol
+call constant
+pop t2
+store64 t0 t2 20
+store64 t1 t2 18
+load64 t0 t6 80
+jump_not_equal t0 t1 wrong_type
+set t0 4
+store64 t0 t2 10
+set t0 1
+store64 t0 t2 30
+:entity_end
+set t0 2c
+call is_symbol
+jump_is t0 0 declaration_end
+call next
+jump entity
+:declaration_end
+call end_of_line
+jump declarations
+:wrong_type
+call error
+"wrong type" 00
+
+:constant                     ! t0 = value, t1 = type of a number, a character or the name of a constant
+set t0 2d
+call is_symbol
+jump_is t0 0 constant_positive
+call next
+call constant
+jump_is_not t1 1 wrong_type
+set t2 0
+subtract t2 t0
+copy t0 t2
+return
+:constant_positive
+load64 t0 t6 10
+jump_is t0 1 constant_name
+jump_is t0 3 constant_character
+jump_is_not t0 2 syntax
+load64 t0 t6 18
+set t1 1
+:constant_done
+push t0
+push t1
+call next
+pop t1
+pop t0
+return
+:constant_character
+load64 t0 t6 28
+jump_is_not t0 1 wrong_type   ! one character
+load64 t0 t6 20
+load8 t0 t0 0
+set t1 2
+jump constant_done
+:constant_name
+call find
+jump_is t0 0 unknown_name
+load64 t1 t0 10
+jump_is_not t1 4 syntax
+load64 t1 t0 18
+load64 t0 t0 20
+jump constant_done
+:unknown_name
+call error
+"unknown name" 00
+
+! ====== Procedures ======
+
+:procedure
+call is_name
+"recursive" 00
+jump_is t0 0 procedure_kind
+call next
+:procedure_kind
+call is_name
+"subroutine" 00
+set t1 1
+jump_is t0 1 procedure_name
+call is_name
+"function" 00
+jump_is t0 0 syntax
+set t1 2
+:procedure_name
+push t1                       ! 1 subroutine, 2 function
+call next
+load64 t0 t6 10
+jump_is_not t0 1 syntax
+call use_procedure
+store64 t0 t6 90
+pop t1
+load64 t2 t0 20
+jump_is_not t2 0 defined_twice
+set t2 1
+store64 t2 t0 20
+load64 t2 t0 10               ! used before?
+jump_is t2 0 procedure_first
+jump_not_equal t2 t1 wrong_use
+:procedure_first
+store64 t1 t0 10
+call next
+load64 t0 t6 38
+store64 t0 t6 70              ! first symbol
+set t0 40
+store64 t0 t6 48              ! limits of the loops
+set t1 0                      ! number of dummy arguments
+set t0 28
+push t1
+call is_symbol
+pop t1
+jump_is t0 0 dummies_done
+push t1
+call next
+set t0 29
+call is_symbol
+pop t1
+jump_is t0 1 dummies_close
+:dummy
+push t1
+call new_symbol
+pop t1
+add_number t1 1
+store64 t1 t0 20              ! its number, for now
+set t2 3
+store64 t2 t0 10
+push t1
+call name_token
+set t0 2c
+call is_symbol
+pop t1
+jump_is t0 0 dummies_close
+push t1
+call next
+pop t1
+jump dummy
+:dummies_close
+push t1
+set t0 29
+call expect_symbol
+pop t1
+:dummies_done                 ! place of argument i of n: 10 + 10 * (n - i)
+copy t2 t6                    ! first symbol of the procedure
+add_number t2 1000
+load64 t0 t6 70
+set t3 6
+shift_left t0 t3
+add t2 t0
+copy t3 t1                    ! n - i + 1
+set t4 4
+:dummy_place
+jump_is t3 0 result
+copy t0 t3
+shift_left t0 t4
+store64 t0 t2 20
+add_number t2 40
+add_number t3 ffffffff
+jump dummy_place
+:result
+push t1
+load64 t0 t6 90
+load64 t0 t0 10
+jump_is t0 1 heading_done
+call expect_name
+"result" 00
+set t0 28
+call expect_symbol
+call new_symbol
+store64 t0 t6 98
+set t1 2
+store64 t1 t0 10              ! local variable
+load64 t1 t6 48
+add_number t1 8
+store64 t1 t6 48
+set t2 0
+subtract t2 t1
+store64 t2 t0 20
+call name_token
+set t0 29
+call expect_symbol
+:heading_done
+call end_of_line
+call declarations
+pop t1                        ! signature: 1, then the types
+copy t2 t6
+add_number t2 1000
+load64 t0 t6 70
+set t3 6
+shift_left t0 t3
+add t2 t0
+set t3 1
+:signature_type
+jump_is t1 0 signature_done
+load64 t0 t2 18
+jump_is t0 0 without_type
+add t3 t3
+add t3 t3
+add t3 t0
+add_number t2 40
+add_number t1 ffffffff
+jump signature_type
+:without_type
+call error
+"a dummy argument or the result has no type" 00
+:signature_done
+copy t1 t3
+call check_signature
+load64 t0 t6 90
+load64 t1 t0 10
+jump_is t1 1 prologue
+load64 t0 t6 98
+load64 t0 t0 18
+jump_is t0 0 without_type
+:prologue
+load64 t0 t6 90
+load64 t3 t0 0
+load64 t4 t0 8
+load64 t1 t6 48
+call emit
+":p_*;push t7;stack_to t7;reserve %;" 00
+call new_label
+store64 t0 t6 58
+call block
+call end_of_procedure
+call expect_name
+"end" 00
+load64 t0 t6 90
+load64 t0 t0 10
+jump_is t0 2 end_function
+call expect_name
+"subroutine" 00
+jump end_name
+:end_function
+call expect_name
+"function" 00
+:end_name
+load64 t0 t6 90
+load64 t2 t0 0
+load64 t3 t0 8
+call expect_same_name
+load64 t0 t6 70               ! forget the names of the procedure
+store64 t0 t6 38
+set t0 0
+store64 t0 t6 70
+store64 t0 t6 90
+jump end_of_line
+:defined_twice
+call error
+"procedure defined twice" 00
+:wrong_use
+call error
+"subroutine used as function or the reverse" 00
+
+:check_signature              ! t0 is free, t1 = signature: for the procedure at 90 or the first call
+load64 t0 t6 90
+:compare_signature            ! t0 = procedure, t1 = signature
+load64 t2 t0 18
+jump_is t2 0 signature_first
+jump_equal t1 t2 signature_right
+call error
+"number or types of the arguments differ from another place" 00
+:signature_first
+store64 t1 t0 18
+:signature_right
+return
+
+:end_of_procedure             ! label for return, result, back to the caller
+load64 t1 t6 58
+call emit
+":l%;" 00
+load64 t0 t6 90
+jump_is t0 0 leave
+load64 t0 t0 10
+jump_is t0 1 leave
+load64 t0 t6 98
+load64 t1 t0 20
+call emit
+"load32 t0 t7 %;" 00
+:leave
+call emit
+"stack_from t7;pop t7;return;" 00
+return
+
+! ====== Statements ======
+
+:block                        ! up to a line that starts with end, else or contains
+call skip_lines
+call choose
+"end" 00 >block_end
+"else" 00 >block_end
+"contains" 00 >block_end
+00
+call statement
+call end_of_line
+jump block
+:block_end
+return
+
+:statement
+load64 t0 t6 10
+jump_is_not t0 1 syntax
+call choose
+"if" 00 >if_statement
+"do" 00 >do_statement
+00
+:simple_statement
+call choose
+"call" 00 >call_statement
+"return" 00 >return_statement
+"exit" 00 >exit_statement
+"cycle" 00 >cycle_statement
+"stop" 00 >stop_statement
+00
+
+:assignment
+call find
+jump_is t0 0 unknown_name
+load64 t1 t0 30
+jump_is t1 1 not_variable
+jump_is t1 2 not_variable
+call reference                ! t0 = type, t1 = distance, t2 = register
+push t0
+push t1
+push t2
+jump_is_not t2 0 assignment_value
+call emit                     ! the value will use t0
+"push t0;" 00
+:assignment_value
+set t0 3d
+call expect_symbol
+call expression
+pop t2
+pop t1
+pop t3
+jump_not_equal t0 t3 wrong_type
+jump_is_not t2 0 assignment_store
+call emit
+"pop t1;" 00
+set t2 1
+:assignment_store
+jump_is t3 2 store_character
+call emit
+"store32 t0 t@ %;" 00
+return
+:store_character
+call emit
+"store8 t0 t@ %;" 00
+return
+:not_variable
+call error
+"not a variable or intent(in)" 00
+
+:return_statement
+call next
+load64 t1 t6 58
+:emit_jump                    ! t1 = label
+call emit
+"jump l%;" 00
+return
+
+:cycle_statement
+call next
+load64 t1 t6 60
+jump_is t1 0 outside
+jump emit_jump
+:exit_statement
+call next
+load64 t1 t6 60
+jump_is t1 0 outside
+add_number t1 1
+jump emit_jump
+:outside
+call error
+"outside of a loop" 00
+
+:stop_statement
+call next
+set t1 0
+load64 t0 t6 10
+jump_is_not t0 2 stop_emit
+load64 t1 t6 18
+push t1
+call next
+pop t1
+:stop_emit
+call emit
+"set t0 #;" 00
+jump emit_stop
+
+:condition                    ! ( condition ), jumps to label t1 of the program if it is false
+push t1
+set t0 28
+call expect_symbol
+call expression
+jump_is_not t0 3 wrong_type
+set t0 29
+call expect_symbol
+pop t1
+call emit
+"jump_is t0 0 l%;" 00
+return
+
+:if_statement
+call next
+call new_label                ! behind this branch
+push t0
+copy t1 t0
+call condition
+call is_name
+"then" 00
+jump_is t0 1 if_block
+call simple_statement
+pop t1
+:emit_label                   ! t1 = label
+call emit
+":l%;" 00
+return
+:if_block
+call next
+call end_of_line
+call new_label                ! behind the whole statement
+push t0
+:if_branch                    ! on the stack: label behind the branch, label behind all
+call block
+pop t1
+push t1
+call emit_jump
+call is_name
+"else" 00
+jump_is t0 0 if_end
+call next
+pop t2
+pop t1
+push t2
+call emit_label
+call is_name
+"if" 00
+jump_is t0 0 if_else
+call next
+pop t2
+push t2
+call new_label
+pop t2
+push t0
+push t2
+copy t1 t0
+call condition
+call expect_name
+"then" 00
+call end_of_line
+jump if_branch
+:if_else
+call end_of_line
+call block
+call new_label                ! no further branch: a label nobody uses
+pop t2
+push t0
+push t2
+:if_end
+call expect_name
+"end" 00
+call expect_name
+"if" 00
+pop t0
+pop t1
+push t0
+call emit_label
+pop t1
+jump emit_label
+
+:do_statement
+call next
+load64 t0 t6 60               ! the surrounding loop
+push t0
+load64 t0 t6 68
+set t1 8
+jump_equal t0 t1 too_deep
+add_number t0 1
+store64 t0 t6 68
+call new_label                ! cycle
+store64 t0 t6 60
+call new_label                ! exit
+call new_label                ! start of the loop: label for cycle + 2
+call is_name
+"while" 00
+jump_is t0 0 do_count
+call next
+load64 t1 t6 60               ! cycle: check the condition again
+call emit_label
+load64 t1 t6 60
+add_number t1 1
+call condition
+call end_of_line
+call block
+load64 t1 t6 60
+call emit_jump
+:do_end
+call expect_name
+"end" 00
+call expect_name
+"do" 00
+load64 t1 t6 60
+add_number t1 1
+call emit_label
+load64 t0 t6 68
+add_number t0 ffffffff
+store64 t0 t6 68
+pop t0
+store64 t0 t6 60
+return
+:too_deep
+call error
+"more than 8 loops inside each other" 00
+
+:do_count                     ! variable = first, last or variable = first, last, step
+call find
+jump_is t0 0 unknown_name
+load64 t1 t0 10               ! a variable without index that is no dummy argument
+set t2 2
+jump_less t2 t1 syntax
+load64 t1 t0 28
+jump_is_not t1 0 syntax
+load64 t1 t0 18
+jump_is_not t1 1 wrong_type
+push t0
+call next
+set t0 3d
+call expect_symbol
+call expression
+jump_is_not t0 1 wrong_type
+pop t0
+push t0
+call variable_place
+call emit
+"store32 t0 t@ %;" 00
+set t0 2c
+call expect_symbol
+call expression
+jump_is_not t0 1 wrong_type
+call limit_place
+call emit
+"store64 t0 t7 %;" 00
+set t0 1                      ! step
+push t0
+set t0 2c
+call is_symbol
+jump_is t0 0 do_step_known
+pop t0
+call next
+call constant
+jump_is_not t1 1 wrong_type
+jump_is t0 0 syntax
+push t0
+:do_step_known
+load64 t1 t6 60
+add_number t1 2
+call emit_label
+pop t3                        ! step
+pop t0                        ! variable
+push t0
+push t3
+call variable_place
+call emit
+"load32 t0 t@ %;" 00
+call limit_place
+call emit
+"load64 t1 t7 %;" 00
+load64 t1 t6 60
+add_number t1 1
+pop t3
+push t3
+set t0 0
+jump_less t3 t0 do_down
+call emit
+"jump_less t1 t0 l%;" 00
+jump do_body
+:do_down
+call emit
+"jump_less t0 t1 l%;" 00
+:do_body
+call end_of_line
+call block
+load64 t1 t6 60
+call emit_label
+pop t3
+pop t0
+push t3
+call variable_place
+pop t3
+push t1
+push t2
+call emit
+"load32 t0 t@ %;" 00
+copy t1 t3
+call emit
+"add_number t0 %;" 00
+pop t2
+pop t1
+call emit
+"store32 t0 t@ %;" 00
+load64 t1 t6 60
+add_number t1 2
+call emit_jump
+jump do_end
+
+:variable_place               ! t0 = symbol of a variable without index: t1 = distance, t2 = register
+load64 t1 t0 20
+load64 t2 t0 10
+add_number t2 5               ! 6 main program, 7 procedure
+return
+:limit_place                  ! t1 = distance of the limit of the present loop: - 8 * depth
+load64 t2 t6 68
+set t1 0
+subtract t1 t2
+add t1 t1
+add t1 t1
+add t1 t1
+return
+
+:call_statement
+call next
+load64 t0 t6 10
+jump_is_not t0 1 syntax
+call use_procedure
+load64 t1 t0 10
+jump_is t1 2 wrong_use
+jump_is t1 3 call_known
+set t1 1
+store64 t1 t0 10
+:call_known
+push t0
+call next
+pop t0
+:invoke                       ! t0 = procedure, the token behind its name follows
+push t0
+set t1 1                      ! signature
+push t1
+set t0 28
+call is_symbol
+jump_is t0 0 arguments_done
+call next
+set t0 29
+call is_symbol
+jump_is t0 1 arguments_close
+:argument_next
+call argument                 ! t0 = type
+pop t1
+set t2 0fffffff
+jump_less t2 t1 too_many_arguments
+add t1 t1
+add t1 t1
+add t1 t0
+push t1
+set t0 2c
+call is_symbol
+jump_is t0 0 arguments_close
+call next
+jump argument_next
+:too_many_arguments
+call error
+"more than 14 arguments" 00
+:arguments_close
+set t0 29
+call expect_symbol
+:arguments_done
+pop t1
+pop t0
+push t1
+push t0
+call compare_signature
+pop t0
+load64 t3 t0 0
+load64 t4 t0 8
+load64 t1 t0 10
+jump_is t1 3 invoke_external
+call emit
+"call p_*;" 00
+jump invoked
+:invoke_external
+call emit
+"call x_*;" 00
+:invoked
+pop t0                        ! 10 bytes for each argument
+set t1 0
+:count_arguments
+jump_is t0 1 arguments_counted
+set t2 2
+shift_right t0 t2
+add_number t1 10
+jump count_arguments
+:arguments_counted
+call emit
+"drop %;" 00
+return
+
+:argument                     ! t0 = type
+load64 t0 t6 10
+jump_is t0 3 argument_text
+jump_is_not t0 1 argument_value
+call find
+jump_is t0 0 argument_value
+load64 t1 t0 10
+jump_is t1 4 argument_value   ! constant
+jump_is t1 5 argument_dummy
+push t0
+call is_whole
+pop t1
+jump_is t0 0 argument_value
+copy t0 t1
+call reference
+push t0
+call emit
+"copy t1 t@;add_number t1 %;set t2 1;push t2;push t1;" 00
+pop t0
+return
+:argument_dummy               ! dummy text, whole or one character
+push t0
+call is_whole
+pop t1
+jump_is t0 0 argument_value
+load64 t2 t1 20
+push t2
+call next
+set t0 28
+call is_symbol
+pop t1
+jump_is t0 1 syntax
+call emit
+"load64 t0 t7 %;" 00
+add_number t1 8
+call emit
+"load64 t1 t7 %;push t1;push t0;" 00
+set t0 2
+return
+:argument_value
+call expression
+jump_is t0 1 value_integer
+jump_is_not t0 2 wrong_type
+call emit                     ! length 1, then the character
+"set t1 20;shift_left t0 t1;set t1 1;or t0 t1;push t0;stack_to t1;" 00
+call emit
+"add_number t1 4;push t1;" 00
+set t0 2
+return
+:value_integer
+call emit
+"push t0;stack_to t1;push t1;" 00
+set t0 1
+return
+:argument_text                ! text in quotes, its bytes stand in the program
+call new_label
+push t0
+call new_label
+pop t1
+push t0
+push t1
+call emit
+"jump l%;" 00
+pop t1
+pop t2
+push t1
+push t2
+copy t1 t2
+call emit_label
+load64 t3 t6 20               ! next character
+load64 t4 t6 28               ! characters left
+load64 t2 t6 18               ! quote
+:text_byte
+jump_is t4 0 text_bytes_done
+load8 t1 t3 0
+call emit_byte
+jump_not_equal t1 t2 text_byte_single
+add_number t3 1               ! doubled quote
+:text_byte_single
+add_number t3 1
+add_number t4 ffffffff
+jump text_byte
+:text_bytes_done
+pop t2
+pop t1
+push t2
+call emit
+";" 00
+call emit_label
+load64 t1 t6 28
+call emit
+"set t0 #;push t0;" 00
+pop t1
+call emit
+"address t0 l%;push t0;" 00
+call next
+set t0 2
+return
+
+:emit_byte                    ! t1 in two digits and a space, keeps t1 to t4
+push t1
+push t2
+copy t0 t1
+set t2 4
+shift_right t0 t2
+call put_digit
+pop t2
+pop t1
+push t1
+push t2
+set t0 f
+and t0 t1
+call put_digit
+set t0 20
+call put
+pop t2
+pop t1
+return
+
+:is_whole                     ! t0 = 1 if the token is a name, perhaps with index, and then comes , or )
+copy t0 t7                    ! looks ahead in the text
+set t2 0                      ! depth of parentheses
+:whole_next
+load8 t1 t0 0
+add_number t0 1
+jump_is t1 20 whole_next
+jump_is t1 28 whole_open
+jump_is t1 29 whole_close
+jump_is_not t2 0 whole_inside
+jump_is t1 2c whole_yes
+:whole_no
+set t0 0
+return
+:whole_open
+add_number t2 1
+jump whole_next
+:whole_close
+jump_is t2 0 whole_yes
+add_number t2 ffffffff
+jump whole_next
+:whole_inside                 ! a quote or the end of the line is left to the expression
+jump_is t1 a whole_no
+jump_is t1 27 whole_no
+jump_is t1 22 whole_no
+jump whole_next
+:whole_yes
+set t0 1
+return
+
+! ====== Variables ======
+
+:reference                    ! t0 = symbol of the token. Writes instructions for the address:
+load64 t1 t0 10               ! register t2 of the program + distance t1. Result t0 = type
+set t2 3
+jump_less t2 t1 not_variable
+push t0
+call next
+pop t0
+load64 t1 t0 28
+jump_is_not t1 0 element
+load64 t1 t0 10
+jump_is t1 3 reference_dummy
+call variable_place
+load64 t0 t0 18
+return
+:reference_dummy
+load64 t1 t0 20
+call emit
+"load64 t0 t7 %;" 00
+load64 t0 t0 18
+set t1 0
+set t2 0
+return
+:element
+push t0
+set t0 28
+call expect_symbol
+call expression
+jump_is_not t0 1 wrong_type
+set t0 29
+call expect_symbol
+pop t0
+load64 t1 t0 18
+jump_is t1 2 element_place
+call emit                     ! integer: 4 bytes each
+"add t0 t0;add t0 t0;" 00
+:element_place
+call variable_place
+call emit
+"add t0 t@;" 00
+add_number t1 ffffffff        ! the first index is 1
+set t2 0
+load64 t0 t0 18
+jump_is t0 2 element_done
+add_number t1 fffffffd
+:element_done
+return
+
+! ====== Expressions. Every procedure returns the type in t0 ======
+
+:expression                   ! a .or. b
+call conjunction
+:or_next
+push t0
+set t0 2e6f
+call is_symbol
+copy t1 t0
+pop t0
+jump_is t1 0 expression_end
+jump_is_not t0 3 wrong_type
+call save_left
+call conjunction
+jump_is_not t0 3 wrong_type
+call both
+call emit
+"or t0 t1;" 00
+set t0 3
+jump or_next
+:expression_end
+return
+
+:conjunction                  ! a .and. b
+call negation
+:and_next
+push t0
+set t0 2e61
+call is_symbol
+copy t1 t0
+pop t0
+jump_is t1 0 expression_end
+jump_is_not t0 3 wrong_type
+call save_left
+call negation
+jump_is_not t0 3 wrong_type
+call both
+call emit
+"and t0 t1;" 00
+set t0 3
+jump and_next
+
+:negation                     ! .not. a
+set t0 2e6e
+call is_symbol
+jump_is t0 0 comparison
+call next
+call comparison
+jump_is_not t0 3 wrong_type
+call emit
+"set t1 1;xor t0 t1;" 00
+set t0 3
+return
+
+:save_left                    ! the token is an operator: keeps the value of its left side
+call next
+call emit
+"push t0;" 00
+return
+:both                         ! left side in t0, right side in t1
+call emit
+"copy t1 t0;pop t0;" 00
+return
+
+:comparison                   ! a == b and the other five
+call sum
+push t0
+load64 t0 t6 10
+jump_is_not t0 4 comparison_none
+load64 t0 t6 18
+address t1 comparisons
+:comparison_search
+load32 t2 t1 0
+jump_is t2 0 comparison_none
+jump_equal t2 t0 comparison_found
+add_number t1 8
+jump comparison_search
+:comparison_none
+pop t0
+return
+:comparison_found             ! on the stack: type of the left side
+load32 t0 t1 4                ! distance to the instructions
+add t1 t0
+add_number t1 8
+push t1
+call save_left
+call sum
+pop t1
+pop t2
+jump_not_equal t0 t2 wrong_type
+jump_is t0 3 wrong_type
+push t1
+call both
+set t0 3
+pop t1
+jump_address t1
+
+:comparisons                  ! symbol, procedure
+3d 3d 00 00 >write_equal
+3d 2f 00 00 >write_not_equal
+3c 00 00 00 >write_less
+3d 3c 00 00 >write_less_equal
+3e 00 00 00 >write_greater
+3d 3e 00 00 >write_greater_equal
+00 00 00 00
+:write_equal
+call emit
+"equal t0 t1;" 00
+return
+:write_not_equal
+call emit
+"equal t0 t1;set t1 1;xor t0 t1;" 00
+return
+:write_less
+call emit
+"less t0 t1;" 00
+return
+:write_less_equal
+call emit
+"less_equal t0 t1;" 00
+return
+:write_greater
+call emit
+"less t1 t0;copy t0 t1;" 00
+return
+:write_greater_equal
+call emit
+"less_equal t1 t0;copy t0 t1;" 00
+return
+
+:sum                          ! - a + b - c
+set t0 2d
+call is_symbol
+jump_is t0 0 sum_first
+call next
+call term
+jump_is_not t0 1 wrong_type
+call emit
+"set t1 0;subtract t1 t0;copy t0 t1;" 00
+set t0 1
+jump sum_next
+:sum_first
+call term
+:sum_next
+push t0
+set t0 2b
+call is_symbol
+jump_is t0 1 sum_plus
+set t0 2d
+call is_symbol
+jump_is t0 1 sum_minus
+pop t0
+return
+:sum_plus
+pop t0
+call right_term
+call emit
+"add t0 t1;" 00
+set t0 1
+jump sum_next
+:sum_minus
+pop t0
+call right_term
+call emit
+"subtract t0 t1;" 00
+set t0 1
+jump sum_next
+:right_term                   ! t0 = type of the left side
+jump_is_not t0 1 wrong_type
+call save_left
+call term
+jump_is_not t0 1 wrong_type
+jump both
+
+:term                         ! a * b / c
+call factor
+:term_next
+push t0
+set t0 2a
+call is_symbol
+jump_is t0 1 term_times
+set t0 2f
+call is_symbol
+jump_is t0 1 term_divide
+pop t0
+return
+:term_times
+pop t0
+call right_factor
+call emit
+"multiply t0 t1;" 00
+set t0 1
+jump term_next
+:term_divide
+pop t0
+call right_factor
+call emit
+"divide t0 t1;" 00
+set t0 1
+jump term_next
+:right_factor
+jump_is_not t0 1 wrong_type
+call save_left
+call factor
+jump_is_not t0 1 wrong_type
+jump both
+
+:factor                       ! number, character, name or ( expression )
+load64 t0 t6 10
+jump_is t0 1 factor_name
+jump_is t0 4 factor_parenthesis
+call constant
+:factor_constant              ! t0 = value, t1 = type
+push t1
+copy t1 t0
+call emit
+"set t0 #;" 00
+pop t0
+return
+:factor_parenthesis
+set t0 28
+call expect_symbol
+call expression
+push t0
+set t0 29
+call expect_symbol
+pop t0
+return
+
+:factor_name
+call find
+jump_is t0 0 factor_function
+load64 t1 t0 10
+jump_is t1 4 factor_named_constant
+jump_is t1 5 factor_text
+call reference
+:load                         ! the value at the address
+jump_is t0 2 load_character
+call emit
+"load32 t0 t@ %;" 00
+return
+:load_character
+call emit
+"load8 t0 t@ %;" 00
+return
+:factor_named_constant
+call constant
+jump factor_constant
+
+:factor_text                  ! character of a dummy text: s(i:i)
+load64 t1 t0 20
+push t1
+call next
+set t0 28
+call expect_symbol
+load64 t0 t6 20               ! first index: from here
+push t0
+call expression
+jump_is_not t0 1 wrong_type
+set t0 3a
+call is_symbol
+jump_is t0 0 syntax
+pop t0
+load64 t1 t6 20               ! to here
+:second_index                 ! the second one must be the same text
+jump_equal t0 t1 second_done
+load8 t2 t0 0
+load8 t3 t7 0
+jump_not_equal t2 t3 not_one
+add_number t0 1
+add_number t7 1
+jump second_index
+:not_one
+call error
+"only one character, as in s(i:i)" 00
+:second_done
+call next
+set t0 29
+call expect_symbol
+pop t1
+call emit
+"load64 t1 t7 %;add t0 t1;load8 t0 t0 ffffffff;" 00
+set t0 2
+return
+
+:factor_function
+call choose
+"mod" 00 >function_mod
+"iand" 00 >function_iand
+"ior" 00 >function_ior
+"ieor" 00 >function_ieor
+"ishft" 00 >function_ishft
+"ichar" 00 >function_ichar
+"achar" 00 >function_achar
+"len" 00 >function_len
+00
+call use_procedure
+load64 t1 t0 10
+jump_is t1 1 wrong_use
+jump_is t1 3 wrong_use
+set t1 2
+store64 t1 t0 10
+push t0
+call next
+set t0 28
+call is_symbol
+copy t1 t0
+pop t0
+jump_is t1 0 unknown_name
+call invoke
+set t0 1
+return
+
+:two_integers                 ! ( a , b )
+call next
+set t0 28
+call expect_symbol
+call expression
+jump_is_not t0 1 wrong_type
+set t0 2c
+call is_symbol
+jump_is t0 0 syntax
+call save_left
+call expression
+jump_is_not t0 1 wrong_type
+call both
+jump close_parenthesis
+:one_value                    ! ( a ), t0 = type
+call next
+set t0 28
+call expect_symbol
+call expression
+:close_parenthesis
+push t0
+set t0 29
+call expect_symbol
+pop t0
+return
+:function_mod
+call two_integers
+call emit
+"remainder t0 t1;" 00
+jump integer_result
+:function_iand
+call two_integers
+call emit
+"and t0 t1;" 00
+jump integer_result
+:function_ior
+call two_integers
+call emit
+"or t0 t1;" 00
+jump integer_result
+:function_ieor
+call two_integers
+call emit
+"xor t0 t1;" 00
+jump integer_result
+:function_ishft
+call two_integers
+call emit
+"call x_ishft;" 00
+:integer_result
+set t0 1
+return
+:function_ichar
+call one_value
+jump_is_not t0 2 wrong_type
+jump integer_result
+:function_achar
+call one_value
+jump_is_not t0 1 wrong_type
+set t0 2
+return
+:function_len
+call next
+set t0 28
+call expect_symbol
+call find
+jump_is t0 0 unknown_name
+load64 t1 t0 10
+jump_is_not t1 5 wrong_type
+load64 t1 t0 20
+add_number t1 8
+call emit
+"load32 t0 t7 %;" 00
+call next
+set t0 29
+call expect_symbol
+jump integer_result

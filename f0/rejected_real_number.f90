@@ -1,0 +1,6 @@
+program p
+  implicit none
+  integer :: i, a(3)
+  character(len=1) :: c
+  i = 1.5
+end program p
