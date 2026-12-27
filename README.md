@@ -63,6 +63,8 @@ Until its stage 1 exists, stage 2 is built by the usual compiler of its language
    never freed. The full safety of a language belongs in its last stage.
 6. Existing compilers such as TinyCC, Go or Free Pascal are downloaded with a hash and never stored.
 7. A stage that becomes a full compiler gets a name of its own, like ffc.
+8. A repository contains its own language only: compilers, tools and test programs in C for cseed, in Go for goseed, and so on. Exceptions are stage 1, the Makefile and a few lines of shell.
+   Tools of fortseed are written in Fortran, the only language that it contains besides its assembly.
 
 ## Plan
 
