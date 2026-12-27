@@ -11,7 +11,15 @@ movz x19, 0xdef0
 movk x19, 0x9abc, lsl 16
 movk x19, 0x5678, lsl 32
 movk x19, 0x1234, lsl 48
-mov x26, 5
+movz w26, 5
+movz w22, 0x7ff
+movk w22, 0, lsl 16
+movz w21, 0x5fff
+movk w21, 0x1234, lsl 16
+movz x25, 0xffff
+movk x25, 0xffff, lsl 16
+movk x25, 0, lsl 32
+movk x25, 0, lsl 48
 mov x20, x25
 add x21, x21, x24
 number -8
@@ -27,6 +35,7 @@ orr x26, x26, x20
 eor x21, x21, x22
 lsl x22, x22, x23
 lsr x23, x23, x22
+asr x24, x24, x21
 sxtw x24, w24
 cmp x25, x20
 cset x25, eq
@@ -66,10 +75,11 @@ add x28, x28, w9, sxtw
 .ascii "!:"
 .byte 0, 0
 here:
-number here-behind
-behind:
-adr x22, .
-add x22, x22, w9, sxtw
+adr x22, .+16
+ldrsw x9, .+12
+add x22, x22, x9
+b .+8
+.long here - .
 b here
 cmp x20, x21
 b.ne .+8

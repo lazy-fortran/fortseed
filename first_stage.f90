@@ -172,15 +172,7 @@ contains
       call out_line('set t2 40')                 ! a shift by 64 bits or more is no single instruction
       call out_check('jump_outside t1 t2 c')
       if (c == ichar('<')) call out_line('shift_left t0 t1')
-      if (c == ichar('>')) then                  ! shift_right fills with zeros, so a negative number is inverted before and after
-        call out_line('set t2 0')
-        call out_line('copy t3 t0')
-        call out_line('less t3 t2')
-        call out_line('subtract t2 t3')
-        call out_line('xor t0 t2')
-        call out_line('shift_right t0 t1')
-        call out_line('xor t0 t2')
-      end if
+      if (c == ichar('>')) call out_line('shift_right_signed t0 t1')
     end if
   end subroutine out_operator
 

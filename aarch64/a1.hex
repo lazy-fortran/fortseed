@@ -1,165 +1,245 @@
-! A1 for ARM with 64 bits: hexadecimal bytes with labels, as x86_64/a1.hex. The difference:
+! A1: hexadecimal bytes with names and definitions, written for the seed. docs/assembly.md defines the language.
 !
-!   >name        the 4 bytes of a jump to the name, b name. With 5e 00 00 10 before it, adr x30, +8, it is a call
+! Two passes over the text: the first notes the positions of the names, the second writes. In the bytes of a definition the next
+! character stands in the definition, and the operands of the instruction wait until their places come.
 !
-! x20 = table of operations   x21 = next character   x22 = pass, 0 or 1   x23 = position in the output
-! x24 = text   x25 = names: address of the text, position, 16 bytes each, ends with 0   x28 = stack
-! The operations take and return a value in x19 and change nothing else but x0 to x8 and x30.
-f4 03 13 aa                   ! 0000  mov x20, x19                 table of operations
-13 80 a0 d2                   ! 0004  mov x19, 0x4000000           memory: 64 MB for the text
-89 0e 40 f9                   ! 0008  ldr x9, [x20, 24]            .
-14 00 00 94                   ! 000c  bl do                        .
-f8 03 13 aa                   ! 0010  mov x24, x19                 .
-13 20 a0 d2                   ! 0014  mov x19, 0x1000000           memory: names
-89 0e 40 f9                   ! 0018  ldr x9, [x20, 24]            .
-10 00 00 94                   ! 001c  bl do                        .
-f9 03 13 aa                   ! 0020  mov x25, x19                 .
-f5 03 18 aa                   ! 0024  mov x21, x24                 read the whole text
+! x20 = table of operations   x21 = next character   x26 = operands, or 0   x22 = pass, 0 or 1   x23 = position in the output
+! x24 = text   x25 = names: address of the text, position, 16 bytes each, ends with 0
+! The operations take and return a value in x19 and change nothing else but x0 to x8 and x30. x28 = stack
+f4 03 13 aa                   ! 0000  mov x20, x19                  table of operations
+13 80 a0 d2                   ! 0004  mov x19, 0x4000000            memory: 64 MB for the text
+89 0e 40 f9                   ! 0008  ldr x9, [x20, 24]
+52 00 00 94                   ! 000c  bl do
+f8 03 13 aa                   ! 0010  mov x24, x19
+13 02 a0 d2                   ! 0014  mov x19, 0x100000             memory: names
+89 0e 40 f9                   ! 0018  ldr x9, [x20, 24]
+4e 00 00 94                   ! 001c  bl do
+f9 03 13 aa                   ! 0020  mov x25, x19
+f5 03 18 aa                   ! 0024  mov x21, x24                  read the whole text
 ! read:
-89 02 40 f9                   ! 0028  ldr x9, [x20]                .
-0c 00 00 94                   ! 002c  bl do                        .
-73 00 f8 b7                   ! 0030  tbnz x19, 63, read_done      end?
-b3 16 00 38                   ! 0034  strb w19, [x21], 1           .
-fc ff ff 17                   ! 0038  b read                       .
-! read_done: the text ends with an end of line and a zero
-49 01 80 d2                   ! 003c  mov x9, 10                   .
-a9 02 00 39                   ! 0040  strb w9, [x21]               .
-
-16 00 80 d2                   ! 0044  mov x22, 0                   first pass
-07 00 00 94                   ! 0048  bl pass                      .
-36 00 80 d2                   ! 004c  mov x22, 1                   second pass
-05 00 00 94                   ! 0050  bl pass                      .
-13 00 80 d2                   ! 0054  mov x19, 0                   status 0
-89 12 40 f9                   ! 0058  ldr x9, [x20, 32]            stop
-
-! do: calls the operation at x9, which expects its return address on the stack
-9e 8f 1f f8                   ! 005c  str x30, [x28, -8]!          .
-20 01 1f d6                   ! 0060  br x9                        .
+89 02 40 f9                   ! 0028  ldr x9, [x20]
+4a 00 00 94                   ! 002c  bl do
+73 00 f8 b7                   ! 0030  tbnz x19, 63, read_done       end?
+b3 16 00 38                   ! 0034  strb w19, [x21], 1
+fc ff ff 17                   ! 0038  b read
+! read_done:   the text ends with an end of line and a zero
+49 01 80 d2                   ! 003c  mov x9, 0x0a
+a9 02 00 39                   ! 0040  strb w9, [x21]
+16 00 80 d2                   ! 0044  mov x22, 0                    first pass
+06 00 00 94                   ! 0048  bl pass
+36 00 80 d2                   ! 004c  mov x22, 1                    second pass
+04 00 00 94                   ! 0050  bl pass
+13 00 80 d2                   ! 0054  mov x19, 0                    status 0
+! stop:
+89 12 40 f9                   ! 0058  ldr x9, [x20, 32]
+3e 00 00 94                   ! 005c  bl do                         does not return
 
 ! pass:
-9e 8f 1f f8                   ! 0064  str x30, [x28, -8]!          .
-f5 03 18 aa                   ! 0068  mov x21, x24                 start of the text
-17 00 80 d2                   ! 006c  mov x23, 0                   start of the output
+fb 03 1e aa                   ! 0060  mov x27, x30
+f5 03 18 aa                   ! 0064  mov x21, x24                  start of the text
+17 00 80 d2                   ! 0068  mov x23, 0                    start of the output
+1a 00 80 d2                   ! 006c  mov x26, 0                    no instruction
 ! next:
-ae 02 40 39                   ! 0070  ldrb w14, [x21]              next character
-ee 02 00 b4                   ! 0074  cbz x14, pass_end            end of the text?
-df 81 00 f1                   ! 0078  cmp x14, 0x20                space, tab, end of line?
-ed 01 00 54                   ! 007c  b.le skip                    .
-df 85 00 f1                   ! 0080  cmp x14, 0x21                exclamation mark?
-e0 01 00 54                   ! 0084  b.eq comment                 .
-df e9 00 f1                   ! 0088  cmp x14, 0x3a                colon?
-e0 03 00 54                   ! 008c  b.eq define                  .
-df f9 00 f1                   ! 0090  cmp x14, 0x3e                greater than?
-c0 04 00 54                   ! 0094  b.eq distance                .
-14 00 00 94                   ! 0098  bl digit                     first digit
-cf ed 7c d3                   ! 009c  lsl x15, x14, 4              .
-ae 1e 40 38                   ! 00a0  ldrb w14, [x21, 1]!          second digit
-11 00 00 94                   ! 00a4  bl digit                     .
-d3 01 0f aa                   ! 00a8  orr x19, x14, x15            the byte
-b5 06 00 91                   ! 00ac  add x21, x21, 1              .
-0a 00 00 94                   ! 00b0  bl write                     .
-ef ff ff 17                   ! 00b4  b next                       .
-! skip:
-b5 06 00 91                   ! 00b8  add x21, x21, 1              .
-ed ff ff 17                   ! 00bc  b next                       .
-! comment:
-ae 1e 40 38                   ! 00c0  ldrb w14, [x21, 1]!          .
-df 29 00 f1                   ! 00c4  cmp x14, 10                  end of the line?
-c1 ff ff 54                   ! 00c8  b.ne comment                 .
-e9 ff ff 17                   ! 00cc  b next                       .
+aa 02 40 39                   ! 0070  ldrb w10, [x21]               next character
+6a 04 00 b4                   ! 0074  cbz x10, pass_end             end of the text?
+5f 29 00 f1                   ! 0078  cmp x10, 0x0a                 end of the line?
+40 04 00 54                   ! 007c  b.eq line_end
+5f 81 00 f1                   ! 0080  cmp x10, 0x20                 space, tab?
+0d 05 00 54                   ! 0084  b.le skip
+5f 85 00 f1                   ! 0088  cmp x10, 0x21                 exclamation mark?
+40 04 00 54                   ! 008c  b.eq comment
+5f f5 00 f1                   ! 0090  cmp x10, 0x3d                 =, a definition is passed over
+00 04 00 54                   ! 0094  b.eq comment
+5f e9 00 f1                   ! 0098  cmp x10, 0x3a                 colon?
+80 08 00 54                   ! 009c  b.eq define
+5f 89 00 f1                   ! 00a0  cmp x10, 0x22                 quote?
+40 04 00 54                   ! 00a4  b.eq text
+5f 8d 00 f1                   ! 00a8  cmp x10, 0x23                 number sign?
+a0 05 00 54                   ! 00ac  b.eq number_place
+5f f9 00 f1                   ! 00b0  cmp x10, 0x3e                 greater than?
+20 06 00 54                   ! 00b4  b.eq distance_place
+5f 99 01 f1                   ! 00b8  cmp x10, 0x66                 two characters up to f are a byte
+cc 08 00 54                   ! 00bc  b.gt instruction
+ab 0a 40 39                   ! 00c0  ldrb w11, [x21, 2]
+7f 81 00 f1                   ! 00c4  cmp x11, 0x20
+6c 08 00 54                   ! 00c8  b.gt instruction
+ab 06 40 39                   ! 00cc  ldrb w11, [x21, 1]            a single character
+7f 81 00 f1                   ! 00d0  cmp x11, 0x20
+0d 10 00 54                   ! 00d4  b.le error
+ec 03 15 aa                   ! 00d8  mov x12, x21
+5b 00 00 94                   ! 00dc  bl number
+f5 03 0c aa                   ! 00e0  mov x21, x12
+2f 00 80 d2                   ! 00e4  mov x15, 1                    one byte
+! write_number:   x14 = value, x15 = number of bytes, the lowest first
+d3 1d 40 92                   ! 00e8  and x19, x14, 0xff
+17 00 00 94                   ! 00ec  bl write
+ce fd 48 d3                   ! 00f0  lsr x14, x14, 8
+ef 05 00 d1                   ! 00f4  sub x15, x15, 1
+8f ff ff b5                   ! 00f8  cbnz x15, write_number
+dd ff ff 17                   ! 00fc  b next
 ! pass_end:
-9e 87 40 f8                   ! 00d0  ldr x30, [x28], 8            .
+60 03 1f d6                   ! 0100  br x27
+! line_end:   of a definition: back to the text behind the operands
+1a 01 00 b4                   ! 0104  cbz x26, skip
+f5 03 1a aa                   ! 0108  mov x21, x26
+1a 00 80 d2                   ! 010c  mov x26, 0
+d8 ff ff 17                   ! 0110  b next
+! comment:
+aa 1e 40 38                   ! 0114  ldrb w10, [x21, 1]!
+5f 29 00 f1                   ! 0118  cmp x10, 0x0a                 end of the line?
+c1 ff ff 54                   ! 011c  b.ne comment
+d4 ff ff 17                   ! 0120  b next
+! skip:
+b5 06 00 91                   ! 0124  add x21, x21, 1
+d2 ff ff 17                   ! 0128  b next
+
+! text:   the characters between the quotes
+b3 1e 40 38                   ! 012c  ldrb w19, [x21, 1]!
+7f 2a 00 f1                   ! 0130  cmp x19, 0x0a                 end of the line: the quote is missing
+00 0d 00 54                   ! 0134  b.eq error
+7f 8a 00 f1                   ! 0138  cmp x19, 0x22                 closing quote?
+40 ff ff 54                   ! 013c  b.eq skip
+02 00 00 94                   ! 0140  bl write
+fa ff ff 17                   ! 0144  b text
+
+! write:   x19 = byte, written in the second pass only
+f7 06 00 91                   ! 0148  add x23, x23, 1               position
+96 00 00 b4                   ! 014c  cbz x22, return               first pass?
+89 06 40 f9                   ! 0150  ldr x9, [x20, 8]              write
+! do:   operation x9, which returns to the address on the stack
+9e 8f 1f f8                   ! 0154  str x30, [x28, -8]!
+20 01 1f d6                   ! 0158  br x9
 ! return:
-c0 03 5f d6                   ! 00d4  ret                          .
+c0 03 5f d6                   ! 015c  return
 
-! write: x19 = byte, written in the second pass only
-f7 06 00 91                   ! 00d8  add x23, x23, 1              position
-d6 ff ff b4                   ! 00dc  cbz x22, return              first pass?
-89 06 40 f9                   ! 00e0  ldr x9, [x20, 8]             write
-de ff ff 17                   ! 00e4  b do                         it returns to the caller
+! number_place:   number from the operand, 4 bytes
+b5 06 00 91                   ! 0160  add x21, x21, 1
+33 00 00 94                   ! 0164  bl operand
+38 00 00 94                   ! 0168  bl number
+fa 03 0c aa                   ! 016c  mov x26, x12
+8f 00 80 d2                   ! 0170  mov x15, 4
+dd ff ff 17                   ! 0174  b write_number
 
-! digit: x14 = character -> value
-ce c1 00 d1                   ! 00e8  sub x14, x14, 0x30           0 to 9?
-df 25 00 f1                   ! 00ec  cmp x14, 9                   .
-29 ff ff 54                   ! 00f0  b.ls return                  .
-ce c5 00 d1                   ! 00f4  sub x14, x14, 0x31           a to f?
-df 15 00 f1                   ! 00f8  cmp x14, 5                   .
-a8 06 00 54                   ! 00fc  b.hi error                   .
-ce 29 00 91                   ! 0100  add x14, x14, 10             .
-c0 03 5f d6                   ! 0104  ret                          .
+! distance_place:   distance from behind these 4 bytes to the name in the operand
+b5 06 00 91                   ! 0178  add x21, x21, 1
+2d 00 00 94                   ! 017c  bl operand
+40 00 00 94                   ! 0180  bl find
+0e 00 80 d2                   ! 0184  mov x14, 0                    only the length counts in the first pass
+8f 00 80 d2                   ! 0188  mov x15, 4
+d6 00 00 b4                   ! 018c  cbz x22, distance_done
+a9 01 40 f9                   ! 0190  ldr x9, [x13]                 unknown?
+e9 09 00 b4                   ! 0194  cbz x9, error_operand
+ae 05 40 f9                   ! 0198  ldr x14, [x13, 8]             position of the name
+ce 01 17 cb                   ! 019c  sub x14, x14, x23             minus the position behind the 4 bytes
+ce 11 00 d1                   ! 01a0  sub x14, x14, 4
+! distance_done:
+fa 03 0c aa                   ! 01a4  mov x26, x12
+d0 ff ff 17                   ! 01a8  b write_number
 
-! define: note name and position in the first pass
-b5 06 00 91                   ! 0108  add x21, x21, 1              start of the name
-d6 00 00 b5                   ! 010c  cbnz x22, define_end         second pass?
-21 00 00 94                   ! 0110  bl find                      known already?
-09 02 40 f9                   ! 0114  ldr x9, [x16]                .
-c9 05 00 b5                   ! 0118  cbnz x9, error               .
-15 02 00 f9                   ! 011c  str x21, [x16]               note it
-17 06 00 f9                   ! 0120  str x23, [x16, 8]            .
+! define:   the name stands for this position, noted in the first pass
+b5 06 00 91                   ! 01ac  add x21, x21, 1
+ec 03 15 aa                   ! 01b0  mov x12, x21
+33 00 00 94                   ! 01b4  bl find
+b6 00 00 b5                   ! 01b8  cbnz x22, define_end
+a9 01 40 f9                   ! 01bc  ldr x9, [x13]                 known already?
+a9 08 00 b5                   ! 01c0  cbnz x9, error
+b5 01 00 f9                   ! 01c4  str x21, [x13]
+b7 05 00 f9                   ! 01c8  str x23, [x13, 8]
 ! define_end:
-17 00 00 94                   ! 0124  bl name_end                  .
-d2 ff ff 17                   ! 0128  b next                       .
+f5 03 0c aa                   ! 01cc  mov x21, x12
+a8 ff ff 17                   ! 01d0  b next
 
-! distance: a jump
-b5 06 00 91                   ! 012c  add x21, x21, 1              start of the name
-76 00 00 b5                   ! 0130  cbnz x22, distance_write     .
-f7 12 00 91                   ! 0134  add x23, x23, 4              first pass: length only
-fb ff ff 17                   ! 0138  b define_end                 .
-! distance_write:
-16 00 00 94                   ! 013c  bl find                      .
-09 02 40 f9                   ! 0140  ldr x9, [x16]                unknown?
-69 04 00 b4                   ! 0144  cbz x9, error                .
-0e 06 40 f9                   ! 0148  ldr x14, [x16, 8]            position of the name
-ce 01 17 cb                   ! 014c  sub x14, x14, x23            minus the position of the jump
-df 05 40 f2                   ! 0150  tst x14, 3                   instructions stand at multiples of 4
-e1 03 00 54                   ! 0154  b.ne error                   .
-cf 6d 42 d3                   ! 0158  ubfx x15, x14, 2, 26         the distance in instructions. The text is too short for one that does not fit
-09 80 a2 d2                   ! 015c  mov x9, 0x14000000           b
-ef 01 09 aa                   ! 0160  orr x15, x15, x9             .
-91 00 80 d2                   ! 0164  mov x17, 4                   four bytes, the lowest first
-! distance_byte:
-f3 1d 40 92                   ! 0168  and x19, x15, 0xff           .
-db ff ff 97                   ! 016c  bl write                     .
-ef fd 48 d3                   ! 0170  lsr x15, x15, 8              .
-31 06 00 d1                   ! 0174  sub x17, x17, 1              .
-91 ff ff b5                   ! 0178  cbnz x17, distance_byte      .
-ea ff ff 17                   ! 017c  b define_end                 .
+! instruction:   look for its definition
+ed 03 18 aa                   ! 01d4  mov x13, x24                  start of the text
+! definition:
+a9 01 40 39                   ! 01d8  ldrb w9, [x13]
+c9 07 00 b4                   ! 01dc  cbz x9, error                 end of the text?
+3f f5 00 f1                   ! 01e0  cmp x9, 0x3d                  does the line start with = ?
+e1 01 00 54                   ! 01e4  b.ne definition_next
+ec 03 15 aa                   ! 01e8  mov x12, x21
+! definition_character:
+a9 1d 40 38                   ! 01ec  ldrb w9, [x13, 1]!
+8a 01 40 39                   ! 01f0  ldrb w10, [x12]
+3f e9 00 f1                   ! 01f4  cmp x9, 0x3a                  colon: the bytes follow
+a0 00 00 54                   ! 01f8  b.eq definition_end
+3f 01 0a eb                   ! 01fc  cmp x9, x10                   same character?
+01 01 00 54                   ! 0200  b.ne definition_next
+8c 05 00 91                   ! 0204  add x12, x12, 1
+f9 ff ff 17                   ! 0208  b definition_character
+! definition_end:
+5f 81 00 f1                   ! 020c  cmp x10, 0x20                 is the word longer?
+8c 00 00 54                   ! 0210  b.gt definition_next
+fa 03 0c aa                   ! 0214  mov x26, x12                  the operands
+b5 05 00 91                   ! 0218  add x21, x13, 1               go on with the bytes
+95 ff ff 17                   ! 021c  b next
+! definition_next:
+a9 15 40 38                   ! 0220  ldrb w9, [x13], 1
+3f 29 00 f1                   ! 0224  cmp x9, 0x0a
+c1 ff ff 54                   ! 0228  b.ne definition_next
+eb ff ff 17                   ! 022c  b definition
 
-! name_end: x21 = behind the name
-ae 02 40 39                   ! 0180  ldrb w14, [x21]              .
-df 81 00 f1                   ! 0184  cmp x14, 0x20                .
-6d fa ff 54                   ! 0188  b.le return                  .
-b5 06 00 91                   ! 018c  add x21, x21, 1              .
-fc ff ff 17                   ! 0190  b name_end                   .
+! operand:   x12 = next operand
+ec 03 1a aa                   ! 0230  mov x12, x26
+! operand_blank:
+89 01 40 39                   ! 0234  ldrb w9, [x12]
+3f 81 00 f1                   ! 0238  cmp x9, 0x20
+01 f9 ff 54                   ! 023c  b.ne return
+8c 05 00 91                   ! 0240  add x12, x12, 1
+fc ff ff 17                   ! 0244  b operand_blank
 
-! find: x16 = entry of the name at x21, or the first free one
-f0 03 19 aa                   ! 0194  mov x16, x25                 first entry
+! number:   x14 = value of the hexadecimal word at x12, x12 = behind it
+0e 00 80 d2                   ! 0248  mov x14, 0
+! digit:
+89 01 40 39                   ! 024c  ldrb w9, [x12]
+3f 81 00 f1                   ! 0250  cmp x9, 0x20                  end of the word?
+4d f8 ff 54                   ! 0254  b.le return
+29 c1 00 d1                   ! 0258  sub x9, x9, 0x30              0 to 9?
+3f 25 00 f1                   ! 025c  cmp x9, 9
+a9 00 00 54                   ! 0260  b.ls digit_value
+29 c5 00 d1                   ! 0264  sub x9, x9, 0x31              a to f?
+3f 15 00 f1                   ! 0268  cmp x9, 5
+48 03 00 54                   ! 026c  b.hi error
+29 29 00 91                   ! 0270  add x9, x9, 10
+! digit_value:
+2e 11 0e aa                   ! 0274  orr x14, x9, x14, lsl 4
+8c 05 00 91                   ! 0278  add x12, x12, 1
+f4 ff ff 17                   ! 027c  b digit
+
+! find:   x13 = entry of the name at x12, or the first free one. x12 = behind the name
+ed 03 19 aa                   ! 0280  mov x13, x25                  first entry
 ! find_entry:
-09 02 40 f9                   ! 0198  ldr x9, [x16]                name of the entry
-c9 f9 ff b4                   ! 019c  cbz x9, return               free?
-f1 03 15 aa                   ! 01a0  mov x17, x21                 .
+ab 01 40 f9                   ! 0284  ldr x11, [x13]                name of the entry
+ab 01 00 b4                   ! 0288  cbz x11, name_end             free?
+f0 03 0c aa                   ! 028c  mov x16, x12
 ! find_character:
-2e 16 40 38                   ! 01a4  ldrb w14, [x17], 1           character of the name
-2f 15 40 38                   ! 01a8  ldrb w15, [x9], 1            character of the entry
-df 81 00 f1                   ! 01ac  cmp x14, 0x20                end of the name?
-8d 00 00 54                   ! 01b0  b.le find_end                .
-df 01 0f eb                   ! 01b4  cmp x14, x15                 same character?
-60 ff ff 54                   ! 01b8  b.eq find_character          .
-03 00 00 14                   ! 01bc  b find_next                  .
+09 16 40 38                   ! 0290  ldrb w9, [x16], 1             character of the name
+6a 15 40 38                   ! 0294  ldrb w10, [x11], 1
+3f 81 00 f1                   ! 0298  cmp x9, 0x20                  end of the name?
+8d 00 00 54                   ! 029c  b.le find_end
+3f 01 0a eb                   ! 02a0  cmp x9, x10                   same character?
+60 ff ff 54                   ! 02a4  b.eq find_character
+03 00 00 14                   ! 02a8  b find_next
 ! find_end:
-ff 81 00 f1                   ! 01c0  cmp x15, 0x20                end of the entry, too?
-8d f8 ff 54                   ! 01c4  b.le return                  .
+5f 81 00 f1                   ! 02ac  cmp x10, 0x20                 end of the entry, too?
+6d 00 00 54                   ! 02b0  b.le name_end
 ! find_next:
-10 42 00 91                   ! 01c8  add x16, x16, 16             .
-f3 ff ff 17                   ! 01cc  b find_entry                 .
+ad 41 00 91                   ! 02b4  add x13, x13, 16
+f3 ff ff 17                   ! 02b8  b find_entry
+! name_end:
+89 01 40 39                   ! 02bc  ldrb w9, [x12]
+3f 81 00 f1                   ! 02c0  cmp x9, 0x20
+cd f4 ff 54                   ! 02c4  b.le return
+8c 05 00 91                   ! 02c8  add x12, x12, 1
+fc ff ff 17                   ! 02cc  b name_end
 
-! error: show the rest of the line
-b3 16 40 38                   ! 01d0  ldrb w19, [x21], 1           .
-ef 03 13 aa                   ! 01d4  mov x15, x19                 .
-89 0a 40 f9                   ! 01d8  ldr x9, [x20, 16]            write error byte
-a0 ff ff 97                   ! 01dc  bl do                        .
-ff 29 00 f1                   ! 01e0  cmp x15, 10                  end of the line?
-61 ff ff 54                   ! 01e4  b.ne error                   .
-33 00 80 d2                   ! 01e8  mov x19, 1                   status 1
-89 12 40 f9                   ! 01ec  ldr x9, [x20, 32]            stop, does not return
-9b ff ff 17                   ! 01f0  b do                         .
+! error_operand:   show the operands
+f5 03 1a aa                   ! 02d0  mov x21, x26
+! error:   show the rest of the line
+b3 16 40 38                   ! 02d4  ldrb w19, [x21], 1
+ef 03 13 aa                   ! 02d8  mov x15, x19
+89 0a 40 f9                   ! 02dc  ldr x9, [x20, 16]             write error byte
+9d ff ff 97                   ! 02e0  bl do
+ff 29 00 f1                   ! 02e4  cmp x15, 0x0a                 end of the line?
+61 ff ff 54                   ! 02e8  b.ne error
+33 00 80 d2                   ! 02ec  mov x19, 1                    status 1
+5a ff ff 17                   ! 02f0  b stop

@@ -9,19 +9,26 @@
  lui x5, %hi(\n)
  add x5, x5, \b
 .endm
+.macro wide r, n
+ auipc x5, 0
+ lwu \r, 24(x5)
+ lw x5, 28(x5)
+ slli x5, x5, 32
+ add \r, \r, x5
+ j .+12
+ .quad \n
+.endm
 .macro save
  auipc x1, 0
  addi x1, x1, 20
  addi x2, x2, -8
  sd x1, 0(x2)
 .endm
-number x18, 0x12345678
-slli x18, x18, 32
-number x5, 0x9abcdef0
-slli x5, x5, 32
-srli x5, x5, 32
-or x18, x18, x5
-number x25, 5
+wide x18, 0x123456789abcdef0
+li x25, 5
+number x21, 0x7ff
+number x20, 0x12345fff
+wide x24, 0xffffffff
 mv x19, x24
 add x20, x20, x23
 number x5, -8
@@ -35,6 +42,7 @@ or x25, x25, x19
 xor x20, x20, x21
 sll x21, x21, x22
 srl x22, x22, x21
+sra x23, x23, x20
 sext.w x23, x23
 xor x24, x24, x19
 seqz x24, x24
@@ -76,7 +84,11 @@ add x2, x2, x5
 .ascii "!:"
 .byte 0, 0
 here:
-lla x21, here
+auipc x21, 0
+lw x5, 16(x21)
+add x21, x21, x5
+j .+8
+.long here - (. - 16)
 j here
 bne x19, x20, .+8
 j here

@@ -1,0 +1,40 @@
+! Jumps, calls and addresses over distances with many different bits, in both directions
+copy t7 t0
+jump first
+zeros 5a5a4
+:second
+set t0 32
+call write
+call_address t6
+call third
+jump last
+zeros 95a58
+:first
+address t6 fourth
+set t0 31
+call write
+jump second
+:third
+set t0 33
+jump write
+:write
+load64 t1 t7 8
+jump_address t1
+zeros 7ff
+:fourth
+set t0 34
+jump write
+:last
+address t1 text
+load8 t0 t1 1
+call write
+address t1 number
+load8 t0 t1 0
+call write
+set t0 0
+load64 t1 t7 20
+call_address t1
+:text "ab"
+:number >behind                  ! 4, as the name stands 4 bytes behind it
+35 36 37 38
+:behind

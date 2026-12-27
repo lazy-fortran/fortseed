@@ -1,0 +1,397 @@
+! A2: the assembler of the chain, written in its own language, which docs/assembly.md defines. It is the same for every processor.
+! The file table.a2 of the processor follows directly behind it and defines the bytes of the instructions. A1 translates both once,
+! with instructions.a1 of the processor, then A2 translates itself.
+!
+! Two passes over the text: the first notes the positions of the names, the second writes.
+!
+! t6 = next character of the text    t5 = position in the output    t4 = next byte of the table
+! t7 = memory:
+!        0   table of operations of the host
+!        8   pass, 0 or 1
+!       10   number of names
+!       18   start of the present statement, for messages
+!      188   operands 1, 2 and 3 of the present instruction, 8 bytes each: 8 times the digit "1", "2" or "3"
+!     1000   names, found by hash: 16 bytes each, address of the text and position
+!  1001000   text
+push t0
+copy t1 t0
+set t0 5001000
+load64 t1 t1 18
+call_address t1                  ! memory
+copy t7 t0
+pop t0
+store64 t0 t7 0
+copy t6 t7
+add_number t6 1001000
+:read
+load64 t1 t7 0
+load64 t1 t1 0
+call_address t1                  ! read byte
+jump_is t0 ffffffff read_done
+store8 t0 t6 0
+add_number t6 1
+jump read
+:read_done                       ! the text ends with an end of line and a zero
+set t0 a
+store8 t0 t6 0
+call pass
+set t0 1
+store64 t0 t7 8
+call pass
+set t0 0
+:stop                            ! with the status t0
+load64 t1 t7 0
+load64 t1 t1 20
+call_address t1
+
+:pass
+copy t6 t7
+add_number t6 1001000
+set t5 0
+:statement
+call blanks
+store64 t6 t7 18
+jump_is t0 0 return
+jump_is t0 a skip
+jump_is t0 21 comment            ! exclamation mark
+jump_is t0 22 text               ! quote
+jump_is t0 3a define             ! colon
+jump_is t0 3e distance           ! greater than
+jump_outside_number t0 67 instruction
+load8 t0 t6 2
+jump_outside_number t0 21 instruction      ! two characters are a byte, but or is an instruction
+load8 t0 t6 1
+jump_outside_number t0 21 byte
+jump error                       ! a single character
+:byte
+call number
+call write
+jump statement
+
+:comment
+add_number t6 1
+load8 t0 t6 0
+jump_is_not t0 a comment
+:skip
+add_number t6 1
+jump statement
+
+:text                            ! the characters between the quotes
+add_number t6 1
+load8 t0 t6 0
+jump_is t0 22 skip
+jump_is t0 a error
+call write
+jump text
+
+:define                          ! the name stands for this position
+add_number t6 1
+call align
+call find
+load64 t0 t7 8
+jump_is t0 1 statement           ! noted in the first pass
+load64 t0 t1 0
+jump_is_not t0 0 error           ! known already
+store64 t3 t1 0
+store64 t5 t1 8
+load64 t0 t7 10
+add_number t0 1
+store64 t0 t7 10
+jump_outside_number t0 80000 error
+jump statement
+
+! Instructions. A row of the table is the name with a space, then:
+!   a small letter and a digit     read this operand: r register, n number of 32 bits, d position of a name, w number of 64 bits,
+!                                  s the same below 7ff, m below 7fffffff. If it is larger, the next row counts
+!   a capital letter and a digit   add this operand to the next bytes, at the place that the table of fields gives for the letter
+!   Z1                             write as many zeros as operand 1 says
+!   a number up to 3f              write so many bytes, which follow
+!   0                              end
+
+:instruction
+call align
+address t4 table
+:row
+load64 t6 t7 18
+load8 t0 t4 0
+jump_is t0 0 error               ! end of the table
+:row_name
+load8 t0 t4 0
+add_number t4 1
+jump_is t0 20 row_name_end
+load8 t2 t6 0
+add_number t6 1
+jump_equal t0 t2 row_name
+:row_skip_name
+load8 t0 t4 0
+add_number t4 1
+jump_is_not t0 20 row_skip_name
+:row_skip
+load8 t0 t4 0
+add_number t4 1
+jump_is t0 0 row
+jump_outside_number t0 40 row_skip_letter
+add t4 t0
+jump row_skip
+:row_skip_letter
+add_number t4 1
+jump row_skip
+:row_name_end
+call letter
+jump_is_not t0 0 row_skip        ! the word is longer
+
+:item
+set t3 0                         ! nothing to add to the next bytes
+:item_letter
+load8 t0 t4 0
+add_number t4 1
+jump_is t0 0 row_end
+jump_outside_number t0 40 letter_item
+copy t1 t0
+:item_byte
+load8 t0 t4 0
+add_number t4 1
+add t3 t0
+copy t0 t3
+call write
+set t2 8
+shift_right t3 t2
+add_number t1 ffffffff
+jump_is t1 0 item
+jump item_byte
+:row_end                         ! nothing may follow except a comment
+call blanks
+jump_is t0 a statement
+jump_is t0 21 statement
+jump error
+
+:letter_item
+jump_is t0 5a zeros
+jump_outside_number t0 61 read_operand
+address t1 fields                ! capital letter
+:field
+load8 t2 t1 0
+jump_equal t0 t2 field_found
+add_number t1 5
+jump field
+:field_found
+call operand
+load64 t0 t2 0
+load8 t2 t1 4                    ! 1: distance from here
+multiply t2 t5
+subtract t0 t2
+load8 t2 t1 1
+shift_left t0 t2
+load8 t2 t1 2
+shift_right t0 t2
+load8 t2 t1 3
+shift_left t0 t2
+add t3 t0
+jump item_letter
+
+:zeros
+call operand
+load64 t0 t2 0
+copy t1 t0
+:zeros_more
+jump_is t1 0 item
+set t0 0
+call write
+add_number t1 ffffffff
+jump zeros_more
+
+:operand                         ! t2 = address of the operand whose digit follows in the table
+load8 t2 t4 0
+add_number t4 1
+add t2 t2
+add t2 t2
+add t2 t2
+add t2 t7
+return
+
+:read_operand                    ! t0 = its kind
+copy t1 t0
+call blanks
+jump_is t1 72 register
+jump_is t1 64 position
+push t1
+call number
+pop t1
+jump_is t1 77 operand_read
+jump_is t1 73 small
+jump_is t1 6d middle
+push t0
+set t2 20
+shift_right t0 t2
+jump_is_not t0 0 error           ! more than 32 bits
+pop t0
+jump operand_read
+:small
+jump_outside_number t0 7ff next_row
+jump operand_read
+:middle
+jump_outside_number t0 7fffffff next_row
+jump operand_read
+:next_row
+add_number t4 1
+jump row_skip
+:register
+call letter
+jump_is_not t0 74 error
+call letter
+add_number t0 ffffffd0
+jump_outside_number t0 8 error
+push t0
+call letter
+jump_is_not t0 0 error
+pop t0
+jump operand_read
+:position
+call find
+load64 t0 t7 8
+jump_is t0 0 operand_read        ! only the length counts in the first pass
+load64 t0 t1 0
+jump_is t0 0 error               ! unknown
+load64 t0 t1 8
+push t0
+subtract t0 t5                   ! -reach <= distance < reach
+address t1 reach
+load32 t1 t1 0
+add t0 t1
+add t1 t1
+jump_outside t0 t1 error
+pop t0
+:operand_read
+call operand
+store64 t0 t2 0
+jump item
+
+! Words of the text
+
+:blanks                          ! t0 = next character that is no space or tab
+load8 t0 t6 0
+jump_is t0 20 blank
+jump_is t0 9 blank
+return
+:blank
+add_number t6 1
+jump blanks
+
+:letter                          ! t0 = next character of the word, 0 at its end
+load8 t0 t6 0
+jump_outside_number t0 21 letter_there
+set t0 0
+return
+:letter_there
+add_number t6 1
+return
+
+:number                          ! t0 = value of a word with 1 to 16 hexadecimal digits
+set t1 0
+set t2 0                         ! number of digits
+:digit
+call letter
+jump_is t0 0 number_end
+add_number t0 ffffffd0           ! 0 to 9?
+jump_outside_number t0 a digit_letter
+jump digit_value
+:digit_letter
+add_number t0 ffffffcf           ! a to f?
+jump_outside_number t0 6 error
+add_number t0 a
+:digit_value
+add t1 t1
+add t1 t1
+add t1 t1
+add t1 t1
+add t1 t0
+add_number t2 1
+jump_outside_number t2 11 error
+jump digit
+:number_end
+jump_is t2 0 error
+copy t0 t1
+return
+
+:find                            ! t3 = name at t6, t1 = its entry, or the free one where it belongs. The hash is h = 1f * h + character
+copy t3 t6
+set t1 0
+:hash
+call letter
+jump_is t0 0 hash_end
+set t2 1f
+multiply t1 t2
+add t1 t0
+jump hash
+:hash_end
+set t2 7ffff
+and t1 t2
+set t2 10
+multiply t1 t2
+add t1 t7
+add_number t1 1000
+push t4
+push t6
+:entry
+load64 t0 t1 0                   ! its name
+jump_is t0 0 entry_found
+copy t4 t0
+copy t6 t3
+:compare
+load8 t2 t4 0
+add_number t4 1
+call letter
+jump_equal t0 t2 compare
+jump_is_not t0 0 entry_next
+jump_outside_number t2 21 entry_next
+:entry_found
+pop t6
+pop t4
+return
+:entry_next                      ! in use by another name
+add_number t1 10
+jump entry
+
+! Output
+
+:write                           ! the lowest byte of t0, in the second pass only
+add_number t5 1
+push t1
+load64 t1 t7 8
+jump_is t1 0 written
+set t1 ff
+and t0 t1
+load64 t1 t7 0
+load64 t1 t1 8
+call_address t1
+:written
+pop t1
+:return
+return
+
+:align                           ! zeros up to the next position for an instruction
+address t0 alignment
+load8 t0 t0 0
+and t0 t5
+jump_is t0 0 return
+set t0 0
+call write
+jump align
+
+:error                           ! shows the statement up to the end of the line, status 1
+load64 t6 t7 18
+load64 t1 t7 0
+load64 t1 t1 10
+:error_character
+load8 t0 t6 0
+add_number t6 1
+call_address t1
+jump_is_not t0 a error_character
+set t0 1
+jump stop
+
+:distance                        ! > and a name: 4 bytes, distance from behind them
+add_number t6 1
+address t4 distance_row
+jump item
+

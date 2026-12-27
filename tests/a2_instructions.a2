@@ -1,6 +1,9 @@
 ! Every instruction of A2. The file a2_instructions.s says the same for GNU as
 set t0 123456789abcdef0
 set t7 5
+set t3 7ff
+set t2 12345fff
+set t6 ffffffff
 copy t1 t6
 add t2 t5
 add_number t3 fffffff8
@@ -13,6 +16,7 @@ or t7 t1
 xor t2 t3
 shift_left t3 t4
 shift_right t4 t3
+shift_right_signed t5 t2
 extend32 t5
 equal t6 t1
 less t1 t6

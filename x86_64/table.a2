@@ -1,0 +1,74 @@
+! The instructions of A2 for x86-64. t0 to t7 are the registers r8 to r15. The first byte of most instructions, 4x, chooses 64 bits and registers from r8
+! upwards, so the fields contain 0 to 7.
+
+:reach f0 ff ff 7f             ! of jumps, less than the instruction could do by the bytes before it
+:alignment 00                  ! 0 or 3: instructions start anywhere or at multiples of 4
+:distance_row "d1" "R1" 04 fc ff ff ff 00  ! for the statement > and a name
+
+! Places for operands: the letter, then three shifts that cut the bits out of the operand and put them at their place: left, right,
+! left. 1 at the end: the operand is a name, and its distance from the present position counts
+:fields
+"E" 3d 3d 08 00             ! register at bit 8
+"A" 3d 3d 10 00             ! at bit 16
+"B" 3d 3d 13 00             ! at bit 19
+"C" 3d 3d 18 00             ! at bit 24
+"D" 3d 3d 1b 00             ! at bit 27
+"F" 3d 3d 20 00             ! at bit 32
+"N" 20 20 00 00             ! 32 bits
+"W" 00 00 00 00             ! 64 bits
+"R" 20 20 00 01             ! the distance to a name
+
+! Instructions, as a2.a2 describes the rows. a and b are registers, n is a number, d a name
+:table
+! Values. Every operation with b as in  a = a + b
+"set " "r1m2"  "A1" 03 49 c7 c0 "N2" 04 00 00 00 00  00                                           ! mov a, n
+"set " "r1w2"  "E1" 02 49 b8 "W2" 08 00 00 00 00 00 00 00 00  00                                  ! mov a, n (8 bytes)
+"copy " "r1r2"  "A1B2" 03 4d 89 c0  00                                                            ! mov a, b
+"add " "r1r2"  "A1B2" 03 4d 01 c0  00                                                             ! add a, b
+"add_number " "r1n2"  "A1" 03 49 81 c0 "N2" 04 00 00 00 00  00                                    ! add a, n
+"subtract " "r1r2"  "A1B2" 03 4d 29 c0  00                                                        ! sub a, b
+"multiply " "r1r2"  "D1C2" 04 4d 0f af c0  00                                                     ! imul a, b
+"divide " "r1r2"  "B1" 03 4c 89 c0  02 48 99  "A2" 03 49 f7 f8  "A1" 03 49 89 c0  00              ! mov rax, a. cqo. idiv b. mov a, rax
+"remainder " "r1r2"  "B1" 03 4c 89 c0  02 48 99  "A2" 03 49 f7 f8  "A1" 03 49 89 d0  00           ! mov rax, a. cqo. idiv b. mov a, rdx
+"and " "r1r2"  "A1B2" 03 4d 21 c0  00                                                             ! and a, b
+"or " "r1r2"  "A1B2" 03 4d 09 c0  00                                                              ! or a, b
+"xor " "r1r2"  "A1B2" 03 4d 31 c0  00                                                             ! xor a, b
+"shift_left " "r1r2"  "B2" 03 4c 89 c1  "A1" 03 49 d3 e0  00                                      ! mov rcx, b. shl a, cl
+"shift_right " "r1r2"  "B2" 03 4c 89 c1  "A1" 03 49 d3 e8  00                                     ! mov rcx, b. shr a, cl
+"shift_right_signed " "r1r2"  "B2" 03 4c 89 c1  "A1" 03 49 d3 f8  00                              ! mov rcx, b. sar a, cl
+"extend32 " "r1"  "A1B1" 03 4d 63 c0  00                                                          ! movsxd a, a
+! Comparison: a becomes 1 or 0
+"equal " "r1r2"  "A1B2" 03 4d 39 c0  03 0f 94 c0  "D1" 04 4c 0f b6 c0  00                         ! cmp a, b. sete al. movzx a, al
+"less " "r1r2"  "A1B2" 03 4d 39 c0  03 0f 9c c0  "D1" 04 4c 0f b6 c0  00                          ! cmp a, b. setl al. movzx a, al
+"less_equal " "r1r2"  "A1B2" 03 4d 39 c0  03 0f 9e c0  "D1" 04 4c 0f b6 c0  00                    ! cmp a, b. setle al. movzx a, al
+! Memory
+"load8 " "r1r2n3"  "D1F2" 05 4d 0f b6 84 20 "N3" 04 00 00 00 00  00                               ! movzx a, byte [b + n]
+"load32 " "r1r2n3"  "B1C2" 04 4d 63 84 20 "N3" 04 00 00 00 00  00                                 ! movsxd a, dword [b + n]
+"load64 " "r1r2n3"  "B1C2" 04 4d 8b 84 20 "N3" 04 00 00 00 00  00                                 ! mov a, [b + n]
+"store8 " "r1r2n3"  "B1C2" 04 45 88 84 20 "N3" 04 00 00 00 00  00                                 ! mov byte [b + n], a
+"store32 " "r1r2n3"  "B1C2" 04 45 89 84 20 "N3" 04 00 00 00 00  00                                ! mov dword [b + n], a
+"store64 " "r1r2n3"  "B1C2" 04 4d 89 84 20 "N3" 04 00 00 00 00  00                                ! mov [b + n], a
+"address " "r1d2"  "B1" 03 4c 8d 05 "R2" 04 fc ff ff ff  00                                       ! lea a, [rip + d]
+! Jumps and calls
+"jump " "d1"  01 e9 "R1" 04 fc ff ff ff  00                                                       ! jmp d
+"jump_equal " "r1r2d3"  "A1B2" 03 4d 39 c0  02 0f 84 "R3" 04 fc ff ff ff  00                      ! cmp a, b. je d
+"jump_not_equal " "r1r2d3"  "A1B2" 03 4d 39 c0  02 0f 85 "R3" 04 fc ff ff ff  00                  ! cmp a, b. jne d
+"jump_less " "r1r2d3"  "A1B2" 03 4d 39 c0  02 0f 8c "R3" 04 fc ff ff ff  00                       ! cmp a, b. jl d
+"jump_less_equal " "r1r2d3"  "A1B2" 03 4d 39 c0  02 0f 8e "R3" 04 fc ff ff ff  00                 ! cmp a, b. jle d
+"jump_outside " "r1r2d3"  "A1B2" 03 4d 39 c0  02 0f 83 "R3" 04 fc ff ff ff  00                    ! cmp a, b. jae d
+"jump_outside_number " "r1n2d3"  "A1" 03 49 81 f8 "N2" 04 00 00 00 00  02 0f 83 "R3" 04 fc ff ff ff  00  ! cmp a, n. jae d
+"jump_is " "r1n2d3"  "A1" 03 49 81 f8 "N2" 04 00 00 00 00  02 0f 84 "R3" 04 fc ff ff ff  00       ! cmp a, n. je d
+"jump_is_not " "r1n2d3"  "A1" 03 49 81 f8 "N2" 04 00 00 00 00  02 0f 85 "R3" 04 fc ff ff ff  00   ! cmp a, n. jne d
+"call " "d1"  01 e8 "R1" 04 fc ff ff ff  00                                                       ! call d
+"call_address " "r1"  "A1" 03 41 ff d0  00                                                        ! call a
+"jump_address " "r1"  "A1" 03 41 ff e0  00                                                        ! jmp a
+"return "  01 c3  00                                                                              ! ret
+! Stack
+"push " "r1"  "E1" 02 41 50  00                                                                   ! push a
+"pop " "r1"  "E1" 02 41 58  00                                                                    ! pop a
+"stack_to " "r1"  "A1" 03 49 89 e0  00                                                            ! mov a, rsp
+"stack_from " "r1"  "B1" 03 4c 89 c4  00                                                          ! mov rsp, a
+"reserve " "n1"  03 48 81 ec "N1" 04 00 00 00 00  00                                              ! sub rsp, n
+"drop " "n1"  03 48 81 c4 "N1" 04 00 00 00 00  00                                                 ! add rsp, n
+"zeros " "n1"  "Z1"  00
+00                              ! end of the table

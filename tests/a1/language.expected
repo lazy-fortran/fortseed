@@ -1,0 +1,8 @@
+01 02
+e9  1a 00 00 00   ! end = 21, minus 07
+e9  f4 ff ff ff   ! start = 00, minus 0c
+f7 ff ff ff  1f 00 00 00  ff   ! end_of_file = 07, minus 10
+4d 01 d0
+4d 01 c8
+3d 20 3a 21 3e 23
+ff

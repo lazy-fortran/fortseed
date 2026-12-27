@@ -5,8 +5,8 @@ starts here and seeds itself, without C, unless the language is C.
 
 ```
 seed   pairs of hexadecimal digits → bytes                written in bytes
-A1     the same with names for positions                  written for the seed
-A2     assembly language, the same for every processor    written for A1
+A1     bytes, names and definitions                       written for the seed
+A2     assembly language, the same for every processor    written in A2, translated by A1 and then by itself
 F0     subset of Fortran → A2                             written in A2
 ```
 
@@ -27,10 +27,12 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 |---|---:|---:|---:|
 | starter for Linux | 136 (463 bytes) | 120 (548) | 118 (540) |
 | seed | 35 (107) | 38 (152) | 37 (148) |
-| A1 | 120 (405) | 146 (584) | 125 (500) |
-| A2 | 452 (2,286) | 687 (3,313) | 556 (2,827) |
+| A1 | 186 (666) | 193 (772) | 189 (756) |
+| the 79 instructions that A1 needs for A2 | 79 | 79 | 79 |
+| A2, common to all | 351 (3,369) | 351 (4,885) | 351 (4,684) |
+| A2, table of the processor | 61 | 67 | 62 |
 | F0, common to all | 1,038 | 1,038 | 1,038 |
-| `first_stage.f90`, the common part of all first stages | 379 | 379 | 379 |
+| `first_stage.f90`, the common part of all first stages | 371 | 371 | 371 |
 | `small_language.f90`, the common part of all but F1 | 342 | 342 | 342 |
 
 `stage.mk` holds the rules with which the other repositories build and test their stages.
@@ -95,9 +97,9 @@ read. Languages follow from their users and are therefore fixed last, from the t
 2. Done: F0 designed again for C1, G1 and F1. Its grammar is a table in which every rule also contains the instructions to write. It has half the lines of the first version, checks indices and
    divisions, and learned only what the first stages need: `module` for the file that they share, and `logical`.
 3. Use fewer constructs in the sources that the first stages translate, where these stay as readable, and remove them from the first stages.
-4. Do the same for A2 and A1. A2 lacks a shift to the right that keeps the sign. G1, G2 and R2 need six instructions for it. A2 exists three times, although only its table of instructions depends on the processor. Candidates are a common part written once in A2 and
-   translated on every processor by a smaller A2 that knows few instructions, an A2 without A1, and an A1 with conditional jumps to names.
-5. Let ffc and FortOS build from this repository instead of their own copy.
+4. Done: A2 is one program for all processors, written in its own language. Another processor needs a starter, a seed, A1 and two tables. Before, A2 was written three times in machine
+   code. From the starter to A2, three processors need 1,830 lines instead of 2,570, of which 1,289 are machine code. Before, all of them were.
+5. Done: ffc and FortOS build from this repository.
 
 Open:
 

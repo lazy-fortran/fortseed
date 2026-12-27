@@ -1,0 +1,19 @@
+! two names with the same hash, and tabs
+:start
+	copy	t7 t0
+jump bC
+:ab
+set t0 32
+jump write
+:bC
+set t0 31
+call write_first
+jump ab
+:write_first
+load64 t1 t7 8
+jump_address t1
+:write
+call write_first
+set t0 0
+load64 t1 t7 20
+call_address t1

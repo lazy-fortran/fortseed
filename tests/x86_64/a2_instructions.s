@@ -1,7 +1,10 @@
 # The file a2_instructions.a2 in the notation of GNU as
 .intel_syntax noprefix
 movabs r8, 0x123456789abcdef0
-movabs r15, 5
+mov r15, 5
+mov r11, 0x7ff
+mov r10, 0x12345fff
+movabs r14, 0xffffffff
 mov r9, r14
 add r10, r13
 add r11, -8
@@ -22,6 +25,8 @@ mov rcx, r12
 shl r11, cl
 mov rcx, r11
 shr r12, cl
+mov rcx, r10
+sar r13, cl
 movsxd r13, r13d
 cmp r14, r9
 sete al

@@ -1,0 +1,75 @@
+! The instructions of A2 for ARM with 64 bits. t0 to t7 are the registers x19 to x26. The bytes contain x19, to which the fields add 0 to 7. x9 is free for
+! use in an instruction, x28 is the stack pointer.
+
+:reach f0 ff ff 07             ! of jumps, less than the instruction could do by the bytes before it
+:alignment 03                  ! 0 or 3: instructions start anywhere or at multiples of 4
+:distance_row "d1" "R1" 04 fc ff ff ff 00  ! for the statement > and a name
+
+! Places for operands: the letter, then three shifts that cut the bits out of the operand and put them at their place: left, right,
+! left. 1 at the end: the operand is a name, and its distance from the present position counts
+:fields
+"D" 3d 3d 00 00             ! register that receives the result
+"S" 3d 3d 05 00             ! first source
+"T" 3d 3d 10 00             ! second source
+"I" 30 30 05 00             ! number: bits 0 to 15
+"H" 20 30 05 00             !   16 to 31
+"X" 10 30 05 00             !   32 to 47
+"Y" 00 30 05 00             !   48 to 63
+"J" 24 26 00 01             ! distance of a jump: bits 2 to 27
+"R" 20 20 00 01             ! the distance to a name
+
+! Instructions, as a2.a2 describes the rows. a and b are registers, n is a number, d a name
+:table
+! Values
+"set " "r1s2"  "D1I2" 04 13 00 80 52  00                                                          ! movz a, n
+"set " "r1m2"  "D1I2" 04 13 00 80 52  "D1H2" 04 13 00 a0 72  00                                   ! movz a, n. movk a, n, lsl 16
+"set " "r1w2"  "D1I2" 04 13 00 80 d2  "D1H2" 04 13 00 a0 f2  "D1X2" 04 13 00 c0 f2  "D1Y2" 04 13 00 e0 f2  00  ! the same for four times 16 bits
+"copy " "r1r2"  "D1T2" 04 f3 03 13 aa  00                                                         ! mov a, b
+"add " "r1r2"  "D1S1T2" 04 73 02 13 8b  00                                                        ! add a, a, b
+"subtract " "r1r2"  "D1S1T2" 04 73 02 13 cb  00                                                   ! sub a, a, b
+"multiply " "r1r2"  "D1S1T2" 04 73 7e 13 9b  00                                                   ! mul a, a, b
+"divide " "r1r2"  "D1S1T2" 04 73 0e d3 9a  00                                                     ! sdiv a, a, b
+"and " "r1r2"  "D1S1T2" 04 73 02 13 8a  00                                                        ! and a, a, b
+"or " "r1r2"  "D1S1T2" 04 73 02 13 aa  00                                                         ! orr a, a, b
+"xor " "r1r2"  "D1S1T2" 04 73 02 13 ca  00                                                        ! eor a, a, b
+"shift_left " "r1r2"  "D1S1T2" 04 73 22 d3 9a  00                                                 ! lsl a, a, b
+"shift_right " "r1r2"  "D1S1T2" 04 73 26 d3 9a  00                                                ! lsr a, a, b
+"shift_right_signed " "r1r2"  "D1S1T2" 04 73 2a d3 9a  00                                         ! asr a, a, b
+"remainder " "r1r2"  "S1T2" 04 69 0e d3 9a  "T2" 04 29 7d 13 9b  "D1S1" 04 73 02 09 cb  00        ! sdiv x9, a, b. mul x9, x9, b. sub a, a, x9
+"add_number " "r1n2"  "I2" 04 09 00 80 52  "H2" 04 09 00 a0 72  "D1S1" 04 73 c2 29 8b  00         ! movz w9, n. movk w9, n, lsl 16. add a, a, w9 with sign
+"extend32 " "r1"  "D1S1" 04 73 7e 40 93  00                                                       ! sxtw a, a
+! Comparison: a becomes 1 or 0
+"equal " "r1r2"  "S1T2" 04 7f 02 13 eb  "D1" 04 f3 17 9f 9a  00                                   ! cmp a, b. cset a, eq
+"less " "r1r2"  "S1T2" 04 7f 02 13 eb  "D1" 04 f3 a7 9f 9a  00                                    ! cmp a, b. cset a, lt
+"less_equal " "r1r2"  "S1T2" 04 7f 02 13 eb  "D1" 04 f3 c7 9f 9a  00                              ! cmp a, b. cset a, le
+! Memory
+"load8 " "r1r2n3"  "I3" 04 09 00 80 52  "H3" 04 09 00 a0 72  "D1S2" 04 73 ca 69 38  00            ! movz w9, n. movk w9, n, lsl 16. ldrb a, [b, w9 with sign]
+"load32 " "r1r2n3"  "I3" 04 09 00 80 52  "H3" 04 09 00 a0 72  "D1S2" 04 73 ca a9 b8  00           ! movz w9, n. movk w9, n, lsl 16. ldrsw a, [b, w9 with sign]
+"load64 " "r1r2n3"  "I3" 04 09 00 80 52  "H3" 04 09 00 a0 72  "D1S2" 04 73 ca 69 f8  00           ! movz w9, n. movk w9, n, lsl 16. ldr a, [b, w9 with sign]
+"store8 " "r1r2n3"  "I3" 04 09 00 80 52  "H3" 04 09 00 a0 72  "D1S2" 04 73 ca 29 38  00           ! movz w9, n. movk w9, n, lsl 16. strb a, [b, w9 with sign]
+"store32 " "r1r2n3"  "I3" 04 09 00 80 52  "H3" 04 09 00 a0 72  "D1S2" 04 73 ca 29 b8  00          ! movz w9, n. movk w9, n, lsl 16. str a, [b, w9 with sign]
+"store64 " "r1r2n3"  "I3" 04 09 00 80 52  "H3" 04 09 00 a0 72  "D1S2" 04 73 ca 29 f8  00          ! movz w9, n. movk w9, n, lsl 16. str a, [b, w9 with sign]
+"address " "r1d2"  "D1" 04 93 00 00 10  04 69 00 00 98  "D1S1" 04 73 02 09 8b  04 02 00 00 14  "R2" 04 00 00 00 00  00  ! adr a, +10. the distance stands behind the instructions. add a, a, x9
+! Jumps and calls. A condition is turned round and jumps over the jump
+"jump " "d1"  "J1" 04 00 00 00 14  00                                                             ! b d
+"jump_equal " "r1r2d3"  "S1T2" 04 7f 02 13 eb  04 41 00 00 54  "J3" 04 00 00 00 14  00            ! cmp a, b. b.ne +8. b d
+"jump_not_equal " "r1r2d3"  "S1T2" 04 7f 02 13 eb  04 40 00 00 54  "J3" 04 00 00 00 14  00        ! cmp a, b. b.eq +8. b d
+"jump_less " "r1r2d3"  "S1T2" 04 7f 02 13 eb  04 4a 00 00 54  "J3" 04 00 00 00 14  00             ! cmp a, b. b.ge +8. b d
+"jump_less_equal " "r1r2d3"  "S1T2" 04 7f 02 13 eb  04 4c 00 00 54  "J3" 04 00 00 00 14  00       ! cmp a, b. b.gt +8. b d
+"jump_outside " "r1r2d3"  "S1T2" 04 7f 02 13 eb  04 43 00 00 54  "J3" 04 00 00 00 14  00          ! cmp a, b. b.lo +8. b d
+"jump_outside_number " "r1n2d3"  "I2" 04 09 00 80 52  "H2" 04 09 00 a0 72  "S1" 04 7f c2 29 eb  04 43 00 00 54  "J3" 04 00 00 00 14  00  ! movz w9, n. movk w9, n, lsl 16. cmp a, w9 with sign. b.lo +8. b d
+"jump_is " "r1n2d3"  "I2" 04 09 00 80 52  "H2" 04 09 00 a0 72  "S1" 04 7f c2 29 eb  04 41 00 00 54  "J3" 04 00 00 00 14  00  ! movz w9, n. movk w9, n, lsl 16. cmp a, w9 with sign. b.ne +8. b d
+"jump_is_not " "r1n2d3"  "I2" 04 09 00 80 52  "H2" 04 09 00 a0 72  "S1" 04 7f c2 29 eb  04 40 00 00 54  "J3" 04 00 00 00 14  00  ! movz w9, n. movk w9, n, lsl 16. cmp a, w9 with sign. b.eq +8. b d
+"call " "d1"  08 69 00 00 10 89 8f 1f f8  "J1" 04 00 00 00 14  00                                 ! return address to the stack. b d
+"call_address " "r1"  08 69 00 00 10 89 8f 1f f8  "S1" 04 60 02 1f d6  00                         ! return address to the stack. br a
+"jump_address " "r1"  "S1" 04 69 0e 00 91  08 29 f5 7e 92 20 01 1f d6  00                         ! add x9, a, 3. and x9, x9, -4. br x9
+"return "  08 89 87 40 f8 20 01 1f d6  00                                                         ! ldr x9, [x28], 8. br x9
+! Stack
+"push " "r1"  "D1" 04 93 8f 1f f8  00                                                             ! str a, [x28, -8]!
+"pop " "r1"  "D1" 04 93 87 40 f8  00                                                              ! ldr a, [x28], 8
+"stack_to " "r1"  "D1" 04 f3 03 1c aa  00                                                         ! mov a, x28
+"stack_from " "r1"  "T1" 04 fc 03 13 aa  00                                                       ! mov x28, a
+"reserve " "n1"  "I1" 04 09 00 80 52  "H1" 04 09 00 a0 72  04 9c c3 29 cb  00                     ! movz w9, n. movk w9, n, lsl 16. sub x28, x28, w9 with sign
+"drop " "n1"  "I1" 04 09 00 80 52  "H1" 04 09 00 a0 72  04 9c c3 29 8b  00                        ! movz w9, n. movk w9, n, lsl 16. add x28, x28, w9 with sign
+"zeros " "n1"  "Z1"  00
+00                              ! end of the table

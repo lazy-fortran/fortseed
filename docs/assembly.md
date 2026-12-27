@@ -1,9 +1,8 @@
 # Seed format, A1 and A2
 
-The three languages below Fortran. Each is a superset of the previous
-one except for the differences named. The text is ASCII. `!` starts a comment that ends with the line.
+The three languages below Fortran. The text is ASCII. `!` starts a comment that ends with the line.
 Numbers are hexadecimal in lower case. An error ends the translation with status 1. A1 and A2 also
-show the offending text.
+show the line.
 
 ## Program format
 
@@ -31,19 +30,27 @@ Pairs of digits, one pair per byte, separated by spaces, tabs or line ends.
 | Form | Meaning |
 |---|---|
 | `48` | one byte |
+| `"text"` | the characters between the quotes |
 | `:name` | the name stands for the present position |
-| `>name` | x86-64: 4 bytes, lowest first: position of the name minus the position behind these 4 bytes |
-| | RISC-V: the last 3 bytes of the instruction `jal`. The first one stands before it: `6f` jumps, `ef` calls |
-| | ARM: the 4 bytes of the instruction `b`. With `5e 00 00 10` before it, it is a call |
+| `=add t0 t1: 4d 01 c8` | definition of the instruction `add t0 t1`, up to the end of the line. Definitions are lines of their own, at any place of the text |
+| `add t0 t1` | the bytes of its definition |
 
-A name ends at a space, tab or line end, is defined once and may be used before its definition. Space, tab and line end separate the forms.
+A definition may contain places for operands, which then stand behind the instruction in the same order:
+
+| Place | Operand | Bytes |
+|---|---|---|
+| `#` | hexadecimal number | 4, lowest first |
+| `>` | name | 4, lowest first: position of the name minus the position behind these 4 bytes |
+
+With `=jump: e9 >`, for example, `jump end` is a jump. A name ends at a space, tab or line end, is defined once and may be used before its definition.
+A1 is the same language for every processor. It translates `a2.a2` only, once, with the 79 definitions in `instructions.a1`. It does not count operands, since A2 checks the same text again.
 
 ## A2
 
-One statement per line. Bytes, `:name` and, for every processor, the 4 bytes of `>name` as in A1 for x86-64, bytes also several per line. In addition:
+Bytes, texts and names as in A1, also several in one line, and `>name` for the 4 bytes of a distance as in a definition of A1. Every instruction stands on a line of its own, with its operands
+separated by spaces. A text has no escape character.
 
-- `"text"` writes the characters between the quotes. There is no escape character.
-- An instruction with its operands, separated by spaces.
+The assembler is `a2.a2`, written in this language for every processor. `table.a2` of a processor defines the bytes of its instructions. A new instruction is a new line there.
 
 Registers are `t0` to `t7`, each with 64 bits. A number has up to 16 digits where 64 bits are allowed, otherwise up to 8 digits, read
 as 32 bits with sign: `fffffff8` is -8. `a`, `b` are registers, `n` numbers.
@@ -57,6 +64,7 @@ as 32 bits with sign: `fffffff8` is -8. `a`, `b` are registers, `n` numbers.
 | `divide a b`, `remainder a b` | quotient toward zero, remainder with the sign of a |
 | `and a b`, `or a b`, `xor a b` | bit by bit |
 | `shift_left a b`, `shift_right a b` | shift by b, 0 to 3f, filled with zeros |
+| `shift_right_signed a b` | the same, filled with the sign |
 | `extend32 a` | the low 32 bits with sign |
 | `equal a b`, `less a b`, `less_equal a b` | a = 1 if a == b, a < b, a <= b with sign, else 0 |
 | `load8 a b n`, `load32 a b n`, `load64 a b n` | a = memory at b + n. 8 bits without, 32 bits with sign |
@@ -80,10 +88,10 @@ The language is the same for every processor, so a text without bytes as instruc
 On x86-64, `t0` to `t7` are `r8` to `r15`. `divide`, `remainder`, shifts and comparisons change `rax`, `rcx` and `rdx`. Instructions
 that A2 does not know, such as those for page tables, are written as bytes.
 
-On RISC-V with 64 bits (RV64IM), `t0` to `t7` are `x18` to `x25`. The other instructions change `x1` and `x5` only. Instructions and names stand at multiples
+On RISC-V with 64 bits (RV64IM), `t0` to `t7` are `x18` to `x25`. The instructions change `x1` and `x5` only. Instructions and names stand at multiples
 of 4, and A2 inserts zeros before them. Jumps and calls reach 1 MB in both directions, beyond that is an error. Division by zero gives -1 as quotient
 and `a` as remainder, where x86-64 stops the program.
 
 On ARM with 64 bits (AArch64), `t0` to `t7` are `x19` to `x26` and the stack pointer is `x28`, because the processor accepts `sp` as an
-address only at multiples of 16. The other instructions change `x9` only. Instructions and names stand at multiples of 4 as on RISC-V. Jumps and calls
+address only at multiples of 16. The instructions change `x9` only. Instructions and names stand at multiples of 4 as on RISC-V. Jumps and calls
 reach 128 MB in both directions. Division by zero gives 0 as quotient and `a` as remainder.

@@ -24,8 +24,12 @@ $(B)/seed-checked: $(B)/starter $(B)/seed
 $(B)/a1: $(ARCH)/a1.hex $(B)/seed-checked
 	$(RUN) $(B)/seed < $< > $@.new && mv $@.new $@
 
-$(B)/a2: $(ARCH)/a2.a1 $(B)/a1
-	$(RUN) $(B)/a1 < $< > $@.new && mv $@.new $@
+# A1 translates A2 once, with longer instructions. That one translates A2 again, and the result translates itself to the same bytes
+$(B)/a2: a2.a2 $(ARCH)/table.a2 $(ARCH)/instructions.a1 $(B)/a1
+	cat $(ARCH)/instructions.a1 a2.a2 $(ARCH)/table.a2 | $(RUN) $(B)/a1 > $@.first
+	cat a2.a2 $(ARCH)/table.a2 | $(RUN) $@.first > $@.new
+	cat a2.a2 $(ARCH)/table.a2 | $(RUN) $@.new | cmp - $@.new
+	mv $@.new $@
 
 $(B)/f0: f0.a2 $(B)/a2
 	$(RUN) $(B)/a2 < $< > $@.new && mv $@.new $@
@@ -38,25 +42,26 @@ test-all:
 	$(MAKE) ARCH=aarch64 test
 
 # Test programs, each of them translated and run on its own:
-#   tests/a1/NAME.a1  tests/a2/NAME.a2  tests/f0/NAME.f90
+#   tests/a1/NAME.a1  tests/a2/NAME.a2  tests/f0/NAME.f90, and tests/ARCH/a2/NAME.a2 for one processor
 #   NAME.expected     output of the program, for A1 the translation in the format of the seed. For Fortran it comes from gfortran with all checks
 #   NAME.input, NAME.status   input and status of the program, otherwise empty and 0
 #   rejected_NAME.*   has to be rejected with status 1, and the offending text shown
 #   stopped_NAME.f90  has to stop with status 2 and a message
 T := $(B)/tests
-PROGRAMS := $(wildcard tests/a1/*.a1 tests/a2/*.a2 tests/f0/*.f90 tests/$(ARCH)/a1/*.a1)
+PROGRAMS := $(wildcard tests/a1/*.a1 tests/a2/*.a2 tests/f0/*.f90 tests/$(ARCH)/a2/*.a2)
 test-programs: $(patsubst tests/%,$(T)/%.passed,$(basename $(PROGRAMS)))
 	@echo "$(words $^) programs passed on $(ARCH)"
 
 define rejected =
-$(T)/$(1)/rejected_%.passed: tests/$(1)/rejected_%.$(2) $(B)/$(1)
+$(T)/$(1)/rejected_%.passed: tests/$(1)/rejected_%.$(2) $(B)/$(2)
 	@mkdir -p $$(@D)
-	$$(RUN) $(B)/$(1) < $$< > /dev/null 2> $$@.error; test $$$$? = 1
+	$$(RUN) $(B)/$(2) < $$< > /dev/null 2> $$@.error; test $$$$? = 1
 	@test -s $$@.error
 	@touch $$@
 endef
 $(eval $(call rejected,a1,a1))
 $(eval $(call rejected,a2,a2))
+$(eval $(call rejected,$(ARCH)/a2,a2))
 
 # F0 leaves wrong arguments and unknown procedures to A2, which then misses a name
 $(T)/f0/rejected_%.passed: tests/f0/rejected_%.f90 $(B)/f0 f0_runtime.a2
@@ -69,7 +74,7 @@ $(T)/f0/stopped_%.passed: $(T)/f0/stopped_%.program
 	@test -s $@.error
 	@touch $@
 
-$(T)/$(ARCH)/a1/%.passed: tests/$(ARCH)/a1/%.a1 tests/$(ARCH)/a1/%.expected $(B)/a1
+$(T)/a1/%.passed: tests/a1/%.a1 tests/a1/%.expected $(B)/a1
 	@mkdir -p $(@D)
 	$(RUN) $(B)/a1 < $< > $@.program
 	$(RUN) $(B)/seed < $(word 2,$^) | cmp - $@.program
