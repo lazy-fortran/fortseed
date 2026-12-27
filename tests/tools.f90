@@ -125,11 +125,14 @@ contains
 
   subroutine write_file(name, content)
     character(len=*), intent(in) :: name, content
-    integer :: unit
+    integer(int64) :: length
+    integer :: unit, status
 
     open (newunit=unit, file=name, access='stream', form='unformatted', status='replace', action='write')
-    write (unit) content
-    close (unit)
+    write (unit, iostat=status) content
+    if (status == 0) close (unit, iostat=status)
+    inquire (file=name, size=length)
+    if (status /= 0 .or. length /= len(content)) call fail('cannot write '//name//' completely')   ! a full disk may give no error
   end subroutine write_file
 
   function random_bytes(length) result(content)
