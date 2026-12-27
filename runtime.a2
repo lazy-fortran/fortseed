@@ -1,5 +1,5 @@
-! Operations for the programs that C1 translates, the counterpart of runtime.a2 of FortOS. Arguments stand on the stack,
-! the last one above the return address.
+! Operations for the programs that the compilers of the other languages translate. Arguments stand on the stack, the last one
+! above the return address.
 :f_get_byte
 load64 t1 t6 0
 load64 t1 t1 0

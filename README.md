@@ -31,6 +31,8 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 | A2 | 452 (2,286) | 687 (3,313) | 556 (2,827) |
 | F0, common to all | 2,106 | 2,106 | 2,106 |
 
+`stage.mk` and `stage.sh` build and test the stages of the other repositories.
+
 ## Languages
 
 `docs/` defines them: [seed format, A1, A2](docs/assembly.md) and [F0](docs/f0.md). What is not defined is rejected.
@@ -64,12 +66,22 @@ Until its stage 1 exists, stage 2 is built by the usual compiler of its language
 
 ## Plan
 
-The language of F0 follows from its users and is therefore fixed last. Today it is the one that F1 needed.
+Everything here may be redesigned completely: the number of steps, the languages of A1, A2 and F0, and their technique. Three things are fixed. The start is a program small enough to
+check by hand, the input of F0 is valid standard Fortran, and the four safety rules hold for the stages above. The aim is the smallest sum
 
-1. Write C1 and G1, and a shorter F1 of about 15,000 tokens instead of 26,000, with the present F0.
-2. Count which constructs F1, C1, G1 and the next first stages use. Remove from F0 what nobody uses, add what saves more lines in all of them together than it costs in F0.
-3. Decide on checks of indices in F0. The first stages run only on sources that we have read, but every other stage has them.
-4. Let ffc and FortOS build from this repository instead of their own copy.
+> lines of starter, seed, A1 and A2, for every processor + F0 + runtime + all first stages F1, C1, G1, Py1, Pa1, L1, Ad1, R1
+
+because this sum is what a reader has to check. Bytes and assembly count more than Fortran, since they take longer to
+read. Languages follow from their users and are therefore fixed last, from the top down: first stages, then F0, then A2, then A1.
+
+1. Write C1 and G1, and a shorter F1 of about 15,000 tokens instead of 26,000, with the present F0. They show what the first stages have in common.
+2. Count which constructs they use and how often. For each construct, compare its cost in F0 with the lines that it saves in all first stages together. Records, constant
+   tables, `select case` and more than one source file, for a tokenizer and an A2 writer that all first stages share, are the first candidates.
+3. Compare designs of F0 with this sum: the present one, a table-driven parser, and a smaller Fortran in A2 that translates a larger one written in Fortran.
+4. Do the same for A2 and A1. A2 exists three times, although only its table of instructions depends on the processor. Candidates are a common part written once in A2 and
+   translated on every processor by a smaller A2 that knows few instructions, an A2 without A1, and an A1 with conditional jumps to names.
+5. Decide on checks of indices in F0. The first stages run only on sources that we have read, but every other stage has the checks.
+6. Let ffc and FortOS build from this repository instead of their own copy.
 
 Open:
 
