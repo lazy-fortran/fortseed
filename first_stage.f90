@@ -350,7 +350,6 @@ contains
       n = 10*n + digit
       at = at + 1
     end do
-    if (is_letter(source(at))) call error('unknown number')
     call add_token(k_number, n)
   end subroutine read_number
 

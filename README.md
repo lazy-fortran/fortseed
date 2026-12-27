@@ -30,7 +30,7 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 | A1 | 120 (405) | 146 (584) | 125 (500) |
 | A2 | 452 (2,286) | 687 (3,313) | 556 (2,827) |
 | F0, common to all | 1,038 | 1,038 | 1,038 |
-| `first_stage.f90`, the common part of all first stages | 363 | 363 | 363 |
+| `first_stage.f90`, the common part of all first stages | 362 | 362 | 362 |
 
 `stage.mk` holds the rules with which the other repositories build and test their stages.
 
