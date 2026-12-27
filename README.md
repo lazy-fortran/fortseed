@@ -44,7 +44,7 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 |---|---|---|
 | [ffc](https://github.com/lazy-fortran/ffc), Fortran and C | F1 → ffc | runs, F1 still stands in [FortOS](https://github.com/lazy-fortran/fortos) |
 | [cseed](https://github.com/lazy-fortran/cseed) | C1 → C2 … → TinyCC → GCC | C2 is built from the seed |
-| [goseed](https://github.com/lazy-fortran/goseed) | G1 → G2 … → Go 1.5 → present Go | G2 translates itself |
+| [goseed](https://github.com/lazy-fortran/goseed) | G1 → G2 … → Go 1.5 → present Go | G2 is built from the seed |
 | [pyseed](https://github.com/lazy-fortran/pyseed) | Py1 → Py2 … → PyPy, or a compiler of our own | Py2 translates itself |
 | [passeed](https://github.com/lazy-fortran/passeed) | Pa1 → Pa2 … → Free Pascal | plan |
 | [luaseed](https://github.com/lazy-fortran/luaseed) | L1 → L2 …, Lua in Lua | plan |
@@ -85,14 +85,14 @@ check by hand, the input of F0 is valid standard Fortran, and the four safety ru
 because this sum is what a reader has to check. Bytes and assembly count more than Fortran, since they take longer to
 read. Languages follow from their users and are therefore fixed last, from the top down: first stages, then F0, then A2, then A1.
 
-1. Write G1 and a shorter F1 of about 15,000 tokens instead of 26,000, with the present F0. F1 may be redesigned completely, like all stages. C1 is done: 832 lines, 5,800 tokens.
-   What made it short: `c2.c` was changed so that it needs less from C1, and in C1 all values have 64 bits, so there are no types.
+1. Write a shorter F1 of about 15,000 tokens instead of 26,000, with the present F0. F1 may be redesigned completely, like all stages. C1 (832 lines, 5,800 tokens) and G1 (911 lines, 6,700 tokens) are done.
+   What made them short: `c2.c` and `g2.go` were changed so that they need less from stage 1, and all values have 64 bits.
 2. Count which constructs they use and how often. For each construct, compare its cost in F0 with the lines that it saves in all first stages together. Records, constant
    tables, `select case` and more than one source file, for a tokenizer and an A2 writer that all first stages share, are the first candidates.
-   First counts from C1: 340 calls, 79 `if` with one statement, 59 `ichar`, 56 comparisons of a function or a mark with 1, which `logical` functions would save. It does not use `cycle`, `achar`,
-   `.not.`, arrays of characters and `intent(inout)`.
+   C1 and G1 have the same profile, here C1 / G1: calls 344 / 341, `if` with one statement 79 / 85, comparisons with 0 or 1 72 / 67, `ichar` of a constant 54 / 61, `do` 27 / 27, functions 8 / 8.
+   `logical` functions and symbols written as texts would save most. Neither uses `cycle`, `achar`, `.not.`, arrays of characters or `intent(inout)`.
 3. Compare designs of F0 with this sum: the present one, a table-driven parser, and a smaller Fortran in A2 that translates a larger one written in Fortran.
-4. Do the same for A2 and A1. A2 exists three times, although only its table of instructions depends on the processor. Candidates are a common part written once in A2 and
+4. Do the same for A2 and A1. A2 lacks a shift to the right that keeps the sign. G1, G2 and R2 need six instructions for it. A2 exists three times, although only its table of instructions depends on the processor. Candidates are a common part written once in A2 and
    translated on every processor by a smaller A2 that knows few instructions, an A2 without A1, and an A1 with conditional jumps to names.
 5. Decide on checks of indices in F0. The first stages run only on sources that we have read, but every other stage has the checks.
 6. Let ffc and FortOS build from this repository instead of their own copy.
