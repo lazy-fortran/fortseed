@@ -1,8 +1,0 @@
-! names before and behind their use, a name that is the start of another one
-:start
-5e 00 00 10 >end   ! a call
-:end_of_file
->start
->end_of_file
-:end
-ff

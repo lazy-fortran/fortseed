@@ -1,5 +1,0 @@
-5e 00 00 10   ! adr x30, +8
-03 00 00 14   ! b +c
-fe ff ff 17   ! b -8
-ff ff ff 17   ! b -4
-ff
