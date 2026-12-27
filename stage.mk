@@ -28,8 +28,8 @@ $(S)/f0:
 
 ifneq ($(FIRST),)
 FIRST_SOURCES := $(FORTSEED)/first_stage.f90 $(FIRST).f90
-$(FORTSEED)/first_stage.f90: $(S)/f0
-$(B)/$(FIRST): $(FIRST).f90 $(S)/f0
+# stage.mk stands for the version of fortseed: with another one everything is built again
+$(B)/$(FIRST): $(FIRST).f90 $(S)/f0 $(FORTSEED)/stage.mk
 	@mkdir -p $(B)
 	cat $(FIRST_SOURCES) | $(RUN) $(S)/f0 > $@.a2
 	cat $@.a2 $(FORTSEED)/f0_runtime.a2 $(FORTSEED)/runtime.a2 | $(RUN) $(S)/a2 > $@.new && mv $@.new $@
@@ -45,7 +45,7 @@ $(B)/$(STAGE)-by-$(FIRST): $(SOURCES) $(B)/$(FIRST)
 $(B)/$(STAGE).a2: $(SOURCES) $(B)/$(STAGE)-by-$(FIRST)
 	cat $(SOURCES) | $(RUN) $(B)/$(STAGE)-by-$(FIRST) > $@
 else
-$(B)/$(STAGE).a2: build/host $(SOURCES) $(S)/f0
+$(B)/$(STAGE).a2: build/host $(SOURCES) $(S)/f0 $(FORTSEED)/stage.mk
 	@mkdir -p $(B)
 	cat $(SOURCES) | build/host > $@
 endif
