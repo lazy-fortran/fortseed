@@ -31,7 +31,7 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 | A2 | 452 (2,286) | 687 (3,313) | 556 (2,827) |
 | F0, common to all | 2,106 | 2,106 | 2,106 |
 
-`stage.mk` and `stage.sh` build and test the stages of the other repositories.
+`stage.mk` holds the rules with which the other repositories build and test their stages.
 
 ## Languages
 
@@ -63,8 +63,8 @@ Until its stage 1 exists, stage 2 is built by the usual compiler of its language
    never freed. The full safety of a language belongs in its last stage.
 6. Existing compilers such as TinyCC, Go or Free Pascal are downloaded with a hash and never stored.
 7. A stage that becomes a full compiler gets a name of its own, like ffc.
-8. A repository contains its own language only: compilers, tools and test programs in C for cseed, in Go for goseed, and so on. Exceptions are stage 1, the Makefile and a few lines of shell.
-   Tools of fortseed are written in Fortran, the only language that it contains besides its assembly.
+8. A repository contains its own language only: compilers, tools and test programs in C for cseed, in Go for goseed, and so on. Exceptions are stage 1 and the Makefile.
+   There are no scripts. Tools of fortseed are written in Fortran, the only language that it contains besides its assembly.
 
 ## Plan
 

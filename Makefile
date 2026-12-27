@@ -9,6 +9,7 @@ export RUN := $(strip $(if $(filter $(ARCH),$(HOST)),,qemu-$(ARCH)) $(B)/starter
 
 .PHONY: all test test-all test-instructions test-programs test-random clean
 all: $(B)/f0
+.SECONDARY:
 
 $(B)/starter $(B)/seed: $(B)/%: $(ARCH)/%.hex
 	@mkdir -p $(B)
@@ -36,10 +37,72 @@ test-all:
 	$(MAKE) ARCH=riscv64 test
 	$(MAKE) ARCH=aarch64 test
 
-test-instructions: $(B)/a2
-	sh tests/a2_instructions.sh $(B)
-test-programs: $(B)/f0
-	sh tests/run.sh $(B)
+# Test programs, each of them translated and run on its own:
+#   tests/a1/NAME.a1  tests/a2/NAME.a2  tests/f0/NAME.f90
+#   NAME.expected     output of the program, for A1 the translation in the format of the seed. For Fortran it comes from gfortran with all checks
+#   NAME.input, NAME.status   input and status of the program, otherwise empty and 0
+#   rejected_NAME.*   has to be rejected with status 1, and the offending text shown
+T := $(B)/tests
+PROGRAMS := $(wildcard tests/a1/*.a1 tests/a2/*.a2 tests/f0/*.f90 tests/$(ARCH)/a1/*.a1)
+test-programs: $(patsubst tests/%,$(T)/%.passed,$(basename $(PROGRAMS)))
+	@echo "$(words $^) programs passed on $(ARCH)"
+
+define rejected =
+$(T)/$(1)/rejected_%.passed: tests/$(1)/rejected_%.$(2) $(B)/$(1)
+	@mkdir -p $$(@D)
+	$$(RUN) $(B)/$(1) < $$< > /dev/null 2> $$@.error; test $$$$? = 1
+	@test -s $$@.error
+	@touch $$@
+endef
+$(eval $(call rejected,a1,a1))
+$(eval $(call rejected,a2,a2))
+$(eval $(call rejected,f0,f90))
+
+$(T)/$(ARCH)/a1/%.passed: tests/$(ARCH)/a1/%.a1 tests/$(ARCH)/a1/%.expected $(B)/a1
+	@mkdir -p $(@D)
+	$(RUN) $(B)/a1 < $< > $@.program
+	$(RUN) $(B)/seed < $(word 2,$^) | cmp - $@.program
+	@touch $@
+
+$(T)/a2/%.program: tests/a2/%.a2 $(B)/a2
+	@mkdir -p $(@D)
+	$(RUN) $(B)/a2 < $< > $@.new && mv $@.new $@
+
+$(T)/f0/%.program: tests/f0/%.f90 $(B)/f0 f0_runtime.a2
+	@mkdir -p $(@D)
+	$(RUN) $(B)/f0 < $< > $@.a2
+	cat $@.a2 f0_runtime.a2 | $(RUN) $(B)/a2 > $@.new && mv $@.new $@
+
+$(T)/%.passed: $(T)/%.program tests/%.expected
+	timeout 20 $(RUN) $< < $(or $(wildcard tests/$*.input),/dev/null) > $@.output; test $$? = $(if $(wildcard tests/$*.status),$(file < tests/$*.status),0)
+	cmp $@.output tests/$*.expected
+	@touch $@
+
+# A2 against GNU as, all instructions. For RISC-V and ARM both write the same bytes. For x86-64 as chooses shorter forms of some numbers, so the
+# bytes and the addresses of jumps differ, but both must disassemble to the same instructions.
+TOOL := $(if $(filter aarch64,$(ARCH)),aarch64-linux-gnu-,$(if $(shell command -v riscv64-elf-as),riscv64-elf-,riscv64-linux-gnu-))
+AS_OPTIONS := $(if $(filter riscv64,$(ARCH)),-march=rv64im)
+$(B)/a2_instructions.a2-bytes: tests/a2_instructions.a2 $(B)/a2
+	$(RUN) $(B)/a2 < $< > $@
+ifeq ($(ARCH),x86_64)
+LIST = objdump -D -b binary -m i386:x86-64 -M intel $< | sed -n 's/^ *[0-9a-f]*:\t[0-9a-f ]*\t//p' | \
+	sed -E 's/^(j[a-z]+|call) +0x[0-9a-f]+/\1 NAME/; s/rip[+-]0x[0-9a-f]+\].*/rip NAME]/; s/[+]riz[*]1//; s/ +/ /g; s/ $$//' > $@
+$(B)/a2_instructions.as-bytes: tests/$(ARCH)/a2_instructions.s $(B)/a2
+	as -o $@.o $<
+	objcopy -O binary -j .text $@.o $@
+$(B)/a2_instructions.%-list: $(B)/a2_instructions.%-bytes
+	$(LIST)
+test-instructions: $(B)/a2_instructions.as-list $(B)/a2_instructions.a2-list
+	diff $^
+else
+$(B)/a2_instructions.as-bytes: tests/$(ARCH)/a2_instructions.s $(B)/a2
+	$(TOOL)as $(AS_OPTIONS) -o $@.o $<
+	$(TOOL)ld --no-relax -Ttext=0 -e 0 -o $@.elf $@.o
+	$(TOOL)objcopy -O binary -j .text $@.elf $@
+test-instructions: $(B)/a2_instructions.as-bytes $(B)/a2_instructions.a2-bytes
+	cmp $^
+endif
+
 test-random: $(B)/f0 $(B)/random_programs
 	$(B)/random_programs $(B)
 $(B)/random_programs: tests/tools.f90 tests/random_programs.f90
