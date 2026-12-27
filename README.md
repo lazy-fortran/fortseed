@@ -43,7 +43,7 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 | Repository | Path | State |
 |---|---|---|
 | [ffc](https://github.com/lazy-fortran/ffc), Fortran and C | F1 → ffc | runs, F1 still stands in [FortOS](https://github.com/lazy-fortran/fortos) |
-| [cseed](https://github.com/lazy-fortran/cseed) | C1 → C2 … → TinyCC → GCC | C2 translates itself |
+| [cseed](https://github.com/lazy-fortran/cseed) | C1 → C2 … → TinyCC → GCC | C2 is built from the seed |
 | [goseed](https://github.com/lazy-fortran/goseed) | G1 → G2 … → Go 1.5 → present Go | G2 translates itself |
 | [pyseed](https://github.com/lazy-fortran/pyseed) | Py1 → Py2 … → PyPy, or a compiler of our own | Py2 translates itself |
 | [passeed](https://github.com/lazy-fortran/passeed) | Pa1 → Pa2 … → Free Pascal | plan |
@@ -51,7 +51,7 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 | [adaseed](https://github.com/lazy-fortran/adaseed) | Ad1 → Ad2 …, Ada in Ada | Ad2 translates itself |
 | [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 … → rustc | R2 translates itself |
 
-Until its stage 1 exists, stage 2 is built by the usual compiler of its language. [FortOS](https://github.com/lazy-fortran/fortos), the operating system, needs fortseed and ffc only.
+Until its stage 1 exists, as in cseed, stage 2 is built by the usual compiler of its language. [FortOS](https://github.com/lazy-fortran/fortos), the operating system, needs fortseed and ffc only.
 
 ### Rules for all of them
 
@@ -66,6 +66,15 @@ Until its stage 1 exists, stage 2 is built by the usual compiler of its language
 8. A repository contains its own language only: compilers, tools and test programs in C for cseed, in Go for goseed, and so on. Exceptions are stage 1 and the Makefile.
    There are no scripts. Tools of fortseed are written in Fortran, the only language that it contains besides its assembly.
 
+### Licences and names
+
+1. All code here is our own. We do not copy or translate code of other compilers, also not from memory.
+2. Languages, interfaces and file formats are reimplemented from their public definitions. Our own programs may offer the same interface as others, such as the functions of a C library.
+3. A definition or a test of others is used where its licence allows it, and named with its source. Texts of standards are not stored here.
+4. Downloaded programs keep their licence and their name. Changes to a program under the GPL are published under the GPL, in a repository of their own.
+5. Rust, Go, Python and other names are trademarks of their owners. We use them to name the languages. Our projects are independent of the owners and not endorsed by them, and our compilers do
+   not carry these names.
+
 ## Plan
 
 Everything here may be redesigned completely: the number of steps, the languages of A1, A2 and F0, and their technique. Three things are fixed. The start is a program small enough to
@@ -76,9 +85,12 @@ check by hand, the input of F0 is valid standard Fortran, and the four safety ru
 because this sum is what a reader has to check. Bytes and assembly count more than Fortran, since they take longer to
 read. Languages follow from their users and are therefore fixed last, from the top down: first stages, then F0, then A2, then A1.
 
-1. Write C1 and G1, and a shorter F1 of about 15,000 tokens instead of 26,000, with the present F0. They show what the first stages have in common.
+1. Write G1 and a shorter F1 of about 15,000 tokens instead of 26,000, with the present F0. F1 may be redesigned completely, like all stages. C1 is done: 832 lines, 5,800 tokens.
+   What made it short: `c2.c` was changed so that it needs less from C1, and in C1 all values have 64 bits, so there are no types.
 2. Count which constructs they use and how often. For each construct, compare its cost in F0 with the lines that it saves in all first stages together. Records, constant
    tables, `select case` and more than one source file, for a tokenizer and an A2 writer that all first stages share, are the first candidates.
+   First counts from C1: 340 calls, 79 `if` with one statement, 59 `ichar`, 56 comparisons of a function or a mark with 1, which `logical` functions would save. It does not use `cycle`, `achar`,
+   `.not.`, arrays of characters and `intent(inout)`.
 3. Compare designs of F0 with this sum: the present one, a table-driven parser, and a smaller Fortran in A2 that translates a larger one written in Fortran.
 4. Do the same for A2 and A1. A2 exists three times, although only its table of instructions depends on the processor. Candidates are a common part written once in A2 and
    translated on every processor by a smaller A2 that knows few instructions, an A2 without A1, and an A1 with conditional jumps to names.
