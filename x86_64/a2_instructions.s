@@ -65,5 +65,9 @@ cmp r8, 0x21
 je here
 cmp r14, -1
 jne there
+cmp r9, r14
+jae here
+cmp r10, 0x21
+jae there
 call there
 there:

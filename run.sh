@@ -7,6 +7,7 @@
 #   rejected_NAME.*             has to be rejected with status 1, and the offending text shown
 # usage: run.sh BUILD_DIRECTORY
 set -u
+ulimit -c 0                            # some programs end with a wrong address on purpose
 build=$1
 here=$(dirname "$0")
 work=$build/tests

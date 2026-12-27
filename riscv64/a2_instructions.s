@@ -92,6 +92,11 @@ j here
 number x5, -1
 beq x24, x5, .+8
 j there
+bltu x19, x24, .+8
+j here
+number x5, 0x21
+bltu x20, x5, .+8
+j there
 save
 j there
 there:

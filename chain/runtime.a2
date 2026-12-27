@@ -63,14 +63,88 @@ jump_less t1 t2 all_out
 shift_right t0 t2
 return
 
-:x_section                    ! (t1:t0) of elements with t2 bytes: t0 = distance, t1 = number of elements
-subtract t0 t1
-add_number t0 1
+:x_outside                    ! an index outside of its array or text, t3 = 2**18 * number of the module + line. Does not return
+push t3
+address t3 outside_text
+call error_text
+stack_to t0
+load64 t0 t0 0
+set t1 12
+shift_right t0 t1
+load64 t3 t6 18
+:unit_next                    ! the names of the modules stand behind each other, each with a zero at its end
+add_number t0 ffffffff
+jump_is t0 0 unit_found
+:unit_skip
+load8 t1 t3 0
+add_number t3 1
+jump_is_not t1 0 unit_skip
+jump unit_next
+:unit_found
+call error_text
+address t3 line_text
+call error_text
+pop t0
+set t1 3ffff
+and t0 t1
+call error_number
+address t3 end_of_line
+call error_text
+jump failure
+:outside_text
+"index outside its array or text, or array not allocated: "
+00
+:line_text
+", line "
+00
+:end_of_line
+0a 00
+:error_text                   ! from t3 to a zero
+load8 t0 t3 0
+jump_is t0 0 done
+load64 t1 t6 0
+load64 t1 t1 10
+push t3
+call_address t1
+pop t3
+add_number t3 1
+jump error_text
+:error_number                 ! t0 with decimal digits
+copy t3 t0
+set t1 a
+divide t0 t1
+remainder t3 t1
+push t3
+jump_is t0 0 last_digit
+call error_number
+:last_digit
+pop t0
+add_number t0 30
+load64 t1 t6 0
+load64 t1 t1 10
+jump_address t1
+:failure                      ! stops with status 2
+set t0 2
+load64 t1 t6 0
+load64 t1 t1 20
+call_address t1
+
+:x_section                    ! (t1:t0) of t4 elements with t2 bytes from t5, line t3: t0 = address, t1 = number of elements
+jump_less t0 t1 no_elements
+jump_less t4 t0 x_outside
 add_number t1 ffffffff
-multiply t1 t2
-copy t2 t0
-copy t0 t1
-copy t1 t2
+jump_outside t1 t0 x_outside
+subtract t0 t1
+multiply t2 t1
+add t5 t2
+copy t1 t0
+copy t0 t5
+return
+:no_elements
+copy t0 t5
+set t1 0
+return
+
 :not_negative                 ! t1 = max(t1, 0)
 set t2 0
 jump_less_equal t2 t1 done
@@ -245,7 +319,7 @@ return
 
 ! Memory of allocatable arrays. Blocks have 16, 32, 64 ... bytes. A freed block starts with the address
 ! of the next free one of its size. The lists stand from t6 + 20 upwards, one for every size.
-!    t6 + 8 unused part of the last piece from the system   10 its end
+!    t6 + 8 unused part of the last piece from the system   10 its end   18 names of the modules
 ! A descriptor holds the address, 0 if not allocated, and the number of elements.
 
 :block_size                   ! t0 = number of bytes: t3 = size of the block, t4 = address of its list
@@ -261,6 +335,8 @@ jump block_larger
 :x_allocate                   ! array of t0 elements with t2 bytes, descriptor t1. t0 = address, t1 = elements
 load64 t3 t1 0
 jump_is_not t3 0 memory_error
+set t3 10000000000            ! so that the number of bytes stays in its range
+jump_less t3 t0 memory_error
 set t3 0
 jump_less_equal t3 t0 count_known
 copy t0 t3                    ! a negative number of elements means 0
@@ -345,19 +421,8 @@ return
 
 :memory_error
 address t3 memory_text
-:memory_error_next
-load8 t0 t3 0
-jump_is t0 0 memory_error_stop
-load64 t1 t6 0
-load64 t1 t1 10
-call_address t1
-add_number t3 1
-jump memory_error_next
-:memory_error_stop
-set t0 2
-load64 t1 t6 0
-load64 t1 t1 20
-call_address t1
+call error_text
+jump failure
 :memory_text
 "allocate or deallocate: wrong state of the array"
 0a 00

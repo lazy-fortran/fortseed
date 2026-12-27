@@ -723,6 +723,10 @@ ef >table_known               ! 0848  jal x1, table_known          the return ad
    0c 03  01 63 54 00 00 00 01 02  05 03  00
 6a 75 6d 70 5f 6c 65 73 73 5f 65 71 75 61 6c 20 ! jump_less_equal  if a <= b             blt b, a, +8. jal x0, name
    0c 03  01 63 44 00 00 00 02 01  05 03  00
+6a 75 6d 70 5f 6f 75 74 73 69 64 65 20          ! jump_outside     unless 0 <= a < b     bltu a, b, +8. jal x0, name (without sign, b >= 0)
+   0c 03  01 63 64 00 00 00 01 02  05 03  00
+6a 75 6d 70 5f 6f 75 74 73 69 64 65 5f 6e 75 6d 62 65 72 20 ! jump_outside_number unless 0 <= a < number  lui x5. addiw x5. bltu a, x5, +8. jal x0, name
+   1e 03  02 b7 02 00 00 00 00 00 02  03 9b 82 02 00 00 00 00 02  01 63 64 50 00 00 01 00  05 03  00
 6a 75 6d 70 5f 69 73 20                         ! jump_is          if a == number        lui x5. addiw x5. bne a, x5, +8. jal x0, name
    1e 03  02 b7 02 00 00 00 00 00 02  03 9b 82 02 00 00 00 00 02  01 63 14 50 00 00 01 00  05 03  00
 6a 75 6d 70 5f 69 73 5f 6e 6f 74 20             ! jump_is_not      if a /= number        lui x5. addiw x5. beq a, x5, +8. jal x0, name

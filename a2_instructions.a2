@@ -44,5 +44,7 @@ jump_less t5 t6 here
 jump_less_equal t7 t0 there
 jump_is t0 21 here
 jump_is_not t6 ffffffff there
+jump_outside t1 t6 here
+jump_outside_number t2 21 there
 call there
 :there
