@@ -87,7 +87,7 @@ check by hand, the input of F0 is valid standard Fortran, and the four safety ru
 because this sum is what a reader has to check. Bytes and assembly count more than Fortran, since they take longer to
 read. Languages follow from their users and are therefore fixed last, from the top down: first stages, then F0, then A2, then A1.
 
-1. Done: short first stages for three languages, C1 (564 lines, 3,700 tokens), G1 (619 lines, 4,200 tokens) and F1 (1,340 lines, 9,700 tokens). F1 is longer because it translates ffc directly,
+1. Done: short first stages for three languages, C1 (564 lines, 3,700 tokens), G1 (619 lines, 4,200 tokens) and F1 (1,347 lines, 9,700 tokens). F1 is longer because it translates ffc directly,
    a source of 24,000 lines, and not a small second stage. An F2 in between would add more lines than it saves.
 2. Done: F0 designed again for these three. Its grammar is a table in which every rule also contains the instructions to write. It has half the lines of the first version, checks indices and
    divisions, and learned only what the first stages need: `module` for the file that they share, and `logical`.

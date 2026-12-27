@@ -37,9 +37,8 @@ differences. It declares the implicit types of undeclared names obsolescent.
 
 **The path has no C in it, unless the language is C.** Go, Ada, Python or Rust can start here without a C compiler.
 
-**Subsets grow into the full language.** The Fortran of F0 is contained in that of [F1](https://github.com/lazy-fortran/ffc), and both in ISO Fortran. Text written for F0 is translated unchanged by
-every later compiler. The [standard](https://github.com/lazy-fortran/standard/blob/main/docs/languages.md) repository describes this ladder and Safe Fortran, the subset for programs that need more than F0
-offers.
+**Subsets grow into the full language.** The Fortran of F0 is contained in that of [F1](https://github.com/lazy-fortran/ffc/blob/main/docs/f1.md), and both in ISO Fortran. F1 is written for F0 and translates
+itself to the same bytes. The repository standard shows [all languages](https://github.com/lazy-fortran/standard/blob/main/docs/languages.md) in this order.
 
 ## Arguments against Fortran
 
