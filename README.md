@@ -49,8 +49,8 @@ program uses, `f0_runtime.a2` the few more of F0.
 | Repository | Path | State |
 |---|---|---|
 | [ffc](https://github.com/lazy-fortran/ffc), Fortran and C | F1 → ffc | runs, built from the seed |
-| [cseed](https://github.com/lazy-fortran/cseed) | C1 → C2 … → TinyCC → GCC | C2 is built from the seed |
-| [goseed](https://github.com/lazy-fortran/goseed) | G1 → G2 … → Go 1.5 → present Go | G2 is built from the seed |
+| [cseed](https://github.com/lazy-fortran/cseed) | C1 → C2 → C3 → GCC | GCC 4.0.4 is built from the seed |
+| [goseed](https://github.com/lazy-fortran/goseed) | G1 → G2 → G3 → Go 1.5.4 → Go 1.27.5 | Go 1.27.5 is built from the seed, the same bytes as the official one |
 | [pyseed](https://github.com/lazy-fortran/pyseed) | Py1 → Py2 … → PyPy, or a compiler of our own | Py2 translates itself |
 | [passeed](https://github.com/lazy-fortran/passeed) | Pa1 → Pa2 … → Free Pascal | plan |
 | [luaseed](https://github.com/lazy-fortran/luaseed) | L1 → L2 …, Lua in Lua | plan |
