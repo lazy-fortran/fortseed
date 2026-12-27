@@ -1,5 +1,4 @@
-! Random programs, translated by F0 or F1 and by gfortran, must print the same: random_programs BUILD f0|f1 [SEED [NUMBER]]
-! F0 gets programs in Small, F1 the same with additional statements of Core.
+! Random programs, translated by F0 and by gfortran, must print the same: random_programs BUILD [SEED [NUMBER]]
 module random_text
   use, intrinsic :: iso_fortran_env, only: int64
   use tools, only: newline, number_text
@@ -7,7 +6,6 @@ module random_text
   private
   public :: indented, set_seed, statements
 
-  logical, save, public :: is_core = .false.
   integer(int64), save :: state = 1
   integer, parameter :: width = 40
 
@@ -27,13 +25,6 @@ contains
     state = mod(state*48271_int64, 2147483647_int64)
     number = first + int(mod(state/8, int(last - first + 1, int64)))
   end function between
-
-  function chance(percent) result(happens)
-    integer, intent(in) :: percent
-    logical :: happens
-
-    happens = between(1, 100) <= percent
-  end function chance
 
   function one_of(words) result(word)
     character(len=*), intent(in) :: words(:)
@@ -163,18 +154,14 @@ contains
     integer, intent(in) :: depth
     character(len=:), allocatable :: text
     integer :: i
-    logical :: with_core
 
     text = ''
     do i = 1, between(1, 4)
-      with_core = .false.
-      if (is_core) with_core = chance(40)
-      if (with_core) text = text//core_statement(depth)
-      if (.not. with_core) text = text//small_statement(depth)
+      text = text//statement(depth)
     end do
   end function statements
 
-  recursive function small_statement(depth) result(text)
+  recursive function statement(depth) result(text)
     integer, intent(in) :: depth
     character(len=:), allocatable :: text, target, i
 
@@ -201,132 +188,29 @@ contains
       text = text//one_of([character(len=width) :: 'cycle', 'exit'])//newline
       text = text//indented(statements(depth - 1))//'  c = c + '//i//newline//'  c = '//bounded('c')//newline//'end do'//newline
     end select
-  end function small_statement
+  end function statement
 
-  function characters() result(e)
-    character(len=:), allocatable :: e, i, k, place
-    character(len=width), parameter :: fixed(12) = [character(len=width) :: 't', 'u', 'e(2)%name', 'e(j)%name', '''x''', &
-      '''forty two''', '''''', 'letters(j)', 'constant', 'constant(j:j)', 't(j:7)', 'u(j:j)']
-    integer :: kind
-
-    i = any_number(1, 4)
-    k = any_number(4, 8)
-    place = '1 + mod(abs1('//letter()//'), 7)'
-    kind = between(1, 18)
-    if (kind <= 12) e = trim(fixed(min(kind, 12)))
-    if (kind == 13) e = 't('//i//':'//k//')'
-    if (kind == 14) e = 't(j:'//k//')'
-    if (kind == 15) e = 't('//i//':j)'
-    if (kind == 16) e = 't('//place//':8)'
-    if (kind == 17) e = 'u('//place//':'//place//')'
-    if (kind == 18) e = 'e('//i//')%name(:j)'
-  end function characters
-
-  recursive function wide(depth) result(e)                       ! numbers of 64 bits
-    integer, intent(in) :: depth
-    character(len=:), allocatable :: e, p, q
-
-    if (depth == 0) then
-      e = one_of([character(len=width) :: 'v', 'w', 'e(j)%weight', 'e(3)%weight', '7_int64', '123456789012_int64', &
-        'int('//letter()//', int64)'])
-      return
-    end if
-    p = 'mod('//wide(depth - 1)//', 1000000007_int64)'
-    q = 'mod('//wide(depth - 1)//', 1000003_int64)'
-    select case (between(1, 10))
-    case (1)
-      e = '('//p//' + '//q//')'
-    case (2)
-      e = '('//p//' - '//q//')'
-    case (3)
-      e = p//'*'//q
-    case (4)
-      e = p//'/(abs('//q//') + 1)'
-    case (5)
-      e = 'iand('//p//', '//q//')'
-    case (6)
-      e = 'ieor('//p//', '//q//')'
-    case (7)
-      e = 'ishft('//p//', '//any_number(-64, 20)//')'
-    case (8)
-      e = 'min('//p//', '//q//')'
-    case (9)
-      e = 'max('//p//', '//q//', v)'
-    case default
-      e = '('//p//' + mod(a, 100))'
-    end select
-  end function wide
-
-  recursive function core_statement(depth) result(text)
-    integer, intent(in) :: depth
-    character(len=:), allocatable :: text
-
-    select case (between(0, merge(10, 7, depth > 0)))
-    case (0)
-      text = one_of([character(len=width) :: 't', 'u', 'e(j)%name', 'e(4)%name', 'letters(3)', 't(3:6)', 't(j:7)', 'u(j:j)'])
-      text = text//' = '//characters()//newline
-    case (1)
-      text = one_of([character(len=width) :: 'v', 'w', 'e(j)%weight', 'e(1)%weight'])
-      text = text//' = '//wide(2)//newline
-    case (2)
-      text = 'a = '//one_of([character(len=width) :: 'len_trim(', 'index(t, ', 'len('])
-      text = text//characters()//')'//newline
-      if (chance(25)) text = 'a = size(e)'//newline
-    case (3)
-      text = 'l = '//characters()//' '//relation()
-      text = text//' '//characters()//newline//'if (l) b = b - 1'//newline
-    case (4)
-      text = 'l = '//wide(1)//' '//relation()
-      text = text//' '//wide(1)//' '
-      text = text//one_of([character(len=width) :: '.eqv.', '.neqv.', '.and.', '.or.'])//' l'//newline
-    case (5)
-      text = 'j = 1 + mod(abs1('//letter()//'), 4)'//newline
-      text = text//'e(j) = e('//any_number(1, 4)//')'//newline
-    case (6)
-      text = 'call change(e('//one_of([character(len=width) :: 'j', '2'])//'), '
-      text = text//characters()//', '
-      text = text//wide(1)//')'//newline
-    case (7)
-      text = 'call grow(more, j)'//newline//'b = '//bounded('b')//' + more(1 + mod(abs1(c), size(more)))'//newline
-    case (8)
-      text = 'select case (mod('//letter()//', 10))'//newline//'case (:-3, 4)'//newline
-      text = text//indented(statements(depth - 1))//'case default'//newline
-      text = text//indented(statements(depth - 1))//'case (0, 6:8)'//newline
-      text = text//indented(statements(depth - 1))//'end select'//newline
-    case (9)                                                     ! one character needs other cases
-      text = 'select case ('//one_of([character(len=width) :: 't', 'u', 'e(j)%name', 't(2:j + 1)', 'constant'])//')'//newline
-      text = text//'case (''x'', ''forty two'')'//newline
-      text = text//indented(statements(depth - 1))//'case ('''')'//newline
-      text = text//indented(statements(depth - 1))//'end select'//newline
-    case default
-      text = 'if ('//characters()//' '//relation()
-      text = text//' '//characters()//') then'//newline
-      text = text//indented(statements(depth - 1))//'end if'//newline
-    end select
-  end function core_statement
 end module random_text
 
 program random_programs
-  use random_text, only: is_core, set_seed, statements, indented
+  use random_text, only: set_seed, statements, indented
   use tools, only: argument, begin, build, fail, finish, newline, number_text, output_of, read_file, run, variable, work, write_file
   implicit none
-  character(len=:), allocatable :: translator, starter
+  character(len=:), allocatable :: starter
   integer :: first, number, seed, compared
 
   call begin()
-  translator = argument(2)
-  is_core = translator == 'f1'
   starter = variable('RUN', '')//' '
   first = 1
   number = 5
-  if (command_argument_count() > 2) first = number_of(argument(3))
-  if (command_argument_count() > 3) number = number_of(argument(4))
+  if (command_argument_count() > 1) first = number_of(argument(2))
+  if (command_argument_count() > 2) number = number_of(argument(3))
   compared = 0
   do seed = first, first + number - 1
     call compare()
   end do
   if (compared == 0) call fail('no program was valid')
-  write (*, '(a)') 'random programs for '//translator//': '//number_text(compared)//' of '//number_text(number)// &
+  write (*, '(a)') 'random programs: '//number_text(compared)//' of '//number_text(number)// &
     ' valid, all as with gfortran'
   call finish()
 
@@ -347,13 +231,13 @@ contains
     call write_file(source, random_program())
     output = output_of('cd '//work//' && gfortran -O0 -w -fsanitize=undefined -fno-sanitize-recover -fcheck=all -o host '// &
       source// &
-      ' "$OLDPWD/tests/host/bytes.f90" 2>&1', status)
+      ' "$OLDPWD/tests/bytes.f90" 2>&1', status)
     if (status /= 0) call fail('gfortran does not translate seed '//number_text(seed), output)
     expected = output_of(work//'/host 2> /dev/null', status)
     if (status /= 0) return                                      ! a result outside of 32 bits: not valid
     compared = compared + 1
-    output = output_of('exec 2>&1; '//starter//build//'/'//translator//' < '//source//' > '//work// &
-      '/text && cat chain/runtime.a2 >> '// &
+    output = output_of('exec 2>&1; '//starter//build//'/f0 < '//source//' > '//work// &
+      '/text && cat f0_runtime.a2 >> '// &
       work//'/text && '//starter//build//'/a2 < '//work//'/text > '//work//'/program && timeout 20 '//starter//work//'/program', &
         status)
     if (status == 0 .and. output == expected .and. len(output) == len(expected)) return
@@ -366,16 +250,12 @@ contains
     integer :: i
 
     text = 'program p'//newline
-    if (is_core) text = part('core_start')
     text = text//part('start')
-    if (is_core) text = text//part('core_variables')
     text = text//part('values')
     do i = 1, 12
       text = text//broken(indented(statements(2)))//part('show')
-      if (is_core) text = text//part('core_show')
     end do
     text = text//part('procedures')
-    if (is_core) text = text//part('core_procedures')
     text = text//'end program p'//newline
   end function random_program
 
@@ -386,7 +266,7 @@ contains
     character(len=:), allocatable, save :: parts
     integer :: first, length
 
-    if (.not. allocated(parts)) parts = newline//read_file('tests/chain/random_parts.txt')//'= '
+    if (.not. allocated(parts)) parts = newline//read_file('tests/random_parts.txt')//'= '
     first = index(parts, newline//'= '//name//newline) + len(name) + 4
     length = index(parts(first:), newline//'= ')
     text = parts(first:first + length - 1)

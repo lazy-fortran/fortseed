@@ -1,0 +1,54 @@
+! Seed for ARM with 64 bits: translates pairs of hexadecimal digits to bytes, as x86_64/seed.hex.
+! Status 1 for anything else.
+!
+! x19 = argument and result of the operations, x20 = their table, x21 = first digit times 16, x28 = stack
+! The operations change nothing else but x0 to x8 and x30.
+f4 03 13 aa                   ! 0000  mov x20, x19                 table of operations
+! next:
+89 02 40 f9                   ! 0004  ldr x9, [x20]                read a byte
+21 00 00 94                   ! 0008  bl do                        .
+d3 03 f8 b7                   ! 000c  tbnz x19, 63, finish         end of the input?
+7f 82 00 f1                   ! 0010  cmp x19, 0x20                space, tab or end of line?
+8d ff ff 54                   ! 0014  b.le next                    .
+7f 86 00 f1                   ! 0018  cmp x19, 0x21                exclamation mark?
+40 01 00 54                   ! 001c  b.eq comment                 .
+0f 00 00 94                   ! 0020  bl digit                     first digit
+75 ee 7c d3                   ! 0024  lsl x21, x19, 4              keep it
+89 02 40 f9                   ! 0028  ldr x9, [x20]                second digit
+18 00 00 94                   ! 002c  bl do                        .
+0b 00 00 94                   ! 0030  bl digit                     .
+73 02 15 aa                   ! 0034  orr x19, x19, x21            the byte
+89 06 40 f9                   ! 0038  ldr x9, [x20, 8]             write it
+14 00 00 94                   ! 003c  bl do                        .
+f1 ff ff 17                   ! 0040  b next                       .
+
+! comment:
+89 02 40 f9                   ! 0044  ldr x9, [x20]                read a byte
+11 00 00 94                   ! 0048  bl do                        .
+d3 01 f8 b7                   ! 004c  tbnz x19, 63, finish         end of the input?
+7f 2a 00 f1                   ! 0050  cmp x19, 10                  end of the line?
+81 ff ff 54                   ! 0054  b.ne comment                 .
+eb ff ff 17                   ! 0058  b next                       .
+
+! digit: x19 = character -> value
+73 c2 00 d1                   ! 005c  sub x19, x19, 0x30           0 to 9?
+7f 26 00 f1                   ! 0060  cmp x19, 9                   .
+a9 00 00 54                   ! 0064  b.ls digit_done              .
+73 c6 00 d1                   ! 0068  sub x19, x19, 0x31           a to f?
+7f 16 00 f1                   ! 006c  cmp x19, 5                   .
+68 00 00 54                   ! 0070  b.hi error                   .
+73 2a 00 91                   ! 0074  add x19, x19, 10             .
+! digit_done:
+c0 03 5f d6                   ! 0078  ret                          .
+
+! error:
+33 00 80 d2                   ! 007c  mov x19, 1                   status 1
+02 00 00 14                   ! 0080  b stop                       .
+! finish:
+13 00 80 d2                   ! 0084  mov x19, 0                   status 0
+! stop:
+89 12 40 f9                   ! 0088  ldr x9, [x20, 32]            stop, does not return
+
+! do: calls the operation at x9. It expects its return address on the stack
+9e 8f 1f f8                   ! 008c  str x30, [x28, -8]!          .
+20 01 1f d6                   ! 0090  br x9                        .

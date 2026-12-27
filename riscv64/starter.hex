@@ -1,4 +1,4 @@
-! Starter for Linux on RISC-V with 64 bits, the counterpart of chain/x86_64/starter.hex, which describes the operations.
+! Starter for Linux on RISC-V with 64 bits, the counterpart of x86_64/starter.hex, which describes the operations.
 ! They take and return a value in x18 and keep x8, x9, x19 to x27 and x2. Their return address is on the stack.
 !
 ! The file is loaded at 400000. Positions below are positions in the file.

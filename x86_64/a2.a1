@@ -1,4 +1,4 @@
-! A2: assembler of the chain for x86-64. Definition of the language: a2.md of the standard repository.
+! A2: assembler of the chain for x86-64. Definition of the language: docs/assembly.md.
 ! 
 ! One statement per line: an instruction, bytes as in A1, a text in quotes, or the name of a position.
 ! The table at the end of this file defines every instruction: its name, the number of operands and

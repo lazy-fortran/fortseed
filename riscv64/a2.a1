@@ -1,4 +1,4 @@
-! A2 for RISC-V with 64 bits: assembler of the chain. The language is that of chain/x86_64/a2.a1. Differences:
+! A2 for RISC-V with 64 bits: assembler of the chain. The language is that of x86_64/a2.a1. Differences:
 !
 ! Instructions stand at multiples of 4. Zeros are therefore inserted before an instruction and before the position of a name.
 ! An address that jump_address receives is rounded up to a multiple of 4. Jumps reach 1 MB in both directions.

@@ -1,0 +1,150 @@
+! Starter for Linux on ARM with 64 bits, the counterpart of x86_64/starter.hex, which describes the operations.
+! They take and return a value in x19 and change nothing else but x0 to x8 and x30. Their return address is on the stack.
+! The stack pointer is x28: the processor demands that the register sp is a multiple of 16, but every value here has 8 bytes.
+!
+! The file is loaded at 400000. Positions below are positions in the file.
+! ELF header
+7f                                              ! 0000                               magic, 64 bit, little endian, version 1
+45 4c 46                                        ! 0001                               .
+02 01 01 00 00 00 00 00 00 00 00 00             ! 0004                               .
+02 00                                           ! 0010                               executable
+b7 00                                           ! 0012                               ARM with 64 bits
+01 00 00 00                                     ! 0014                               version 1
+a0 00 40 00 00 00 00 00                         ! 0018                               address of the first instruction
+40 00 00 00 00 00 00 00                         ! 0020                               position of the program header
+00 00 00 00 00 00 00 00                         ! 0028                               no section headers
+00 00 00 00                                     ! 0030                               no flags
+40 00 38 00 01 00 00 00 00 00 00 00             ! 0034                               header sizes 64 and 56, one program header
+! Program header: one segment, readable, writable, executable
+01 00 00 00 07 00 00 00                         ! 0040                               load, rwx
+00 00 00 00 00 00 00 00                         ! 0048                               from the start of the file
+00 00 40 00 00 00 00 00                         ! 0050                               to this address
+00 00 40 00 00 00 00 00                         ! 0058                               physical address, unused
+1c 02 00 00 00 00 00 00                         ! 0060                               bytes in the file
+00 00 03 00 00 00 00 00                         ! 0068                               bytes in memory: the rest is zero and holds the buffers
+00 00 01 00 00 00 00 00                         ! 0070                               largest page size
+! Table of operations
+14 01 40 00 00 00 00 00                         ! 0078                               +0
+6c 01 40 00 00 00 00 00                         ! 0080                               +8
+d0 01 40 00 00 00 00 00                         ! 0088                               +10
+f0 01 40 00 00 00 00 00                         ! 0090                               +18
+fc 00 40 00 00 00 00 00                         ! 0098                               +20
+! Variables above the file, at 410000:
+!   +0 position in the input buffer   +8 end of the input   +10 length of the output
+!   +1000 output buffer (4000 bytes)   +10000 input buffer (10000 bytes)
+
+! start: open the program and call it
+fc 03 00 91                                     ! 00a0  mov x28, sp                  stack
+81 0b 40 f9                                     ! 00a4  ldr x1, [x28, 16]            address of the first argument
+01 03 00 b4                                     ! 00a8  cbz x1, fail                 none: status 127
+60 0c 80 92                                     ! 00ac  mov x0, -100                 in the present folder
+02 00 80 d2                                     ! 00b0  mov x2, 0                    read only
+08 07 80 d2                                     ! 00b4  mov x8, 56                   system call openat
+01 00 00 d4                                     ! 00b8  svc 0                        x0 = file, negative on error
+60 02 f8 b7                                     ! 00bc  tbnz x0, 63, fail            .
+e4 03 00 aa                                     ! 00c0  mov x4, x0                   file to map
+00 00 80 d2                                     ! 00c4  mov x0, 0                    any address
+01 80 a0 d2                                     ! 00c8  mov x1, 0x4000000            up to 64 MB, pages behind the end are never touched
+a2 00 80 d2                                     ! 00cc  mov x2, 5                    readable and executable
+43 00 80 d2                                     ! 00d0  mov x3, 2                    private
+05 00 80 d2                                     ! 00d4  mov x5, 0                    from the start of the file
+c8 1b 80 d2                                     ! 00d8  mov x8, 222                  system call mmap
+01 00 00 d4                                     ! 00dc  svc 0                        x0 = address of the program
+40 01 f8 b7                                     ! 00e0  tbnz x0, 63, fail            error?
+13 08 a0 d2                                     ! 00e4  mov x19, 0x400000            table of operations
+73 e2 01 91                                     ! 00e8  add x19, x19, 0x78           .
+67 00 00 10                                     ! 00ec  adr x7, returned             the program returns there
+87 8f 1f f8                                     ! 00f0  str x7, [x28, -8]!           .
+00 00 1f d6                                     ! 00f4  br x0                        run the program
+! returned:
+13 00 80 d2                                     ! 00f8  mov x19, 0                   a program that returns has status 0
+
+! stop: x19 = status
+26 00 00 94                                     ! 00fc  bl flush                     write what is left
+e0 03 13 aa                                     ! 0100  mov x0, x19                  status
+02 00 00 14                                     ! 0104  b exit                       .
+! fail:
+e0 0f 80 d2                                     ! 0108  mov x0, 127                  status of all errors of the starter
+! exit:
+a8 0b 80 d2                                     ! 010c  mov x8, 93                   system call exit
+01 00 00 d4                                     ! 0110  svc 0                        does not return
+
+! read_byte: result in x19, -1 at the end of the input
+25 08 a0 d2                                     ! 0114  mov x5, 0x410000             variables
+a6 00 40 f9                                     ! 0118  ldr x6, [x5]                 position in the buffer
+a7 04 40 f9                                     ! 011c  ldr x7, [x5, 8]              anything left?
+df 00 07 eb                                     ! 0120  cmp x6, x7                   .
+81 01 00 54                                     ! 0124  b.ne take                    .
+1b 00 00 94                                     ! 0128  bl flush                     a person at the other end sees the output before the input is awaited
+00 00 80 d2                                     ! 012c  mov x0, 0                    standard input
+41 08 a0 d2                                     ! 0130  mov x1, 0x420000             input buffer
+22 00 a0 d2                                     ! 0134  mov x2, 0x10000              its size
+e8 07 80 d2                                     ! 0138  mov x8, 63                   system call read
+01 00 00 d4                                     ! 013c  svc 0                        x0 = number of bytes, all other registers are kept
+13 00 80 92                                     ! 0140  mov x19, -1                  result at the end of the input
+1f 00 00 f1                                     ! 0144  cmp x0, 0                    end or error?
+ed 00 00 54                                     ! 0148  b.le back                    .
+a0 04 00 f9                                     ! 014c  str x0, [x5, 8]              new end
+06 00 80 d2                                     ! 0150  mov x6, 0                    new position
+! take:
+47 08 a0 d2                                     ! 0154  mov x7, 0x420000             .
+f3 68 66 38                                     ! 0158  ldrb w19, [x7, x6]           the byte
+c6 04 00 91                                     ! 015c  add x6, x6, 1                next position
+a6 00 00 f9                                     ! 0160  str x6, [x5]                 .
+! back: return address from the stack
+87 87 40 f8                                     ! 0164  ldr x7, [x28], 8             .
+e0 00 1f d6                                     ! 0168  br x7                        .
+
+! write_byte: x19 = byte
+25 08 a0 d2                                     ! 016c  mov x5, 0x410000             variables
+a6 08 40 f9                                     ! 0170  ldr x6, [x5, 16]             length of the output
+a7 04 40 91                                     ! 0174  add x7, x5, 0x1000           output buffer
+f3 68 26 38                                     ! 0178  strb w19, [x7, x6]           append
+c6 04 00 91                                     ! 017c  add x6, x6, 1                .
+a6 08 00 f9                                     ! 0180  str x6, [x5, 16]             .
+df 10 40 f1                                     ! 0184  cmp x6, 0x4000               full?
+e1 fe ff 54                                     ! 0188  b.ne back                    .
+02 00 00 94                                     ! 018c  bl flush                     .
+f5 ff ff 17                                     ! 0190  b back                       .
+
+! flush: write the output buffer, return address in x30
+25 08 a0 d2                                     ! 0194  mov x5, 0x410000             variables
+a6 08 40 f9                                     ! 0198  ldr x6, [x5, 16]             bytes left
+a1 04 40 91                                     ! 019c  add x1, x5, 0x1000           next byte to write
+! flush_more:
+46 01 00 b4                                     ! 01a0  cbz x6, flush_done           nothing left?
+20 00 80 d2                                     ! 01a4  mov x0, 1                    standard output
+e2 03 06 aa                                     ! 01a8  mov x2, x6                   number of bytes
+08 08 80 d2                                     ! 01ac  mov x8, 64                   system call write
+01 00 00 d4                                     ! 01b0  svc 0                        x0 = bytes written
+1f 00 00 f1                                     ! 01b4  cmp x0, 0                    error?
+8d fa ff 54                                     ! 01b8  b.le fail                    .
+21 00 00 8b                                     ! 01bc  add x1, x1, x0               behind the written bytes
+c6 00 00 cb                                     ! 01c0  sub x6, x6, x0               .
+f7 ff ff 17                                     ! 01c4  b flush_more                 .
+! flush_done:
+bf 08 00 f9                                     ! 01c8  str xzr, [x5, 16]            empty
+c0 03 5f d6                                     ! 01cc  ret                          .
+
+! write_error_byte: x19 = byte
+93 8f 1f f8                                     ! 01d0  str x19, [x28, -8]!          the byte in memory
+40 00 80 d2                                     ! 01d4  mov x0, 2                    standard error
+e1 03 1c aa                                     ! 01d8  mov x1, x28                  address of the byte
+22 00 80 d2                                     ! 01dc  mov x2, 1                    one byte
+08 08 80 d2                                     ! 01e0  mov x8, 64                   system call write
+01 00 00 d4                                     ! 01e4  svc 0                        errors are ignored
+9c 23 00 91                                     ! 01e8  add x28, x28, 8              .
+de ff ff 17                                     ! 01ec  b back                       .
+
+! memory: x19 = size, result = address
+00 00 80 d2                                     ! 01f0  mov x0, 0                    any address
+e1 03 13 aa                                     ! 01f4  mov x1, x19                  size
+e2 00 80 d2                                     ! 01f8  mov x2, 7                    readable, writable and executable: the kernel starts programs in it
+43 04 88 d2                                     ! 01fc  mov x3, 0x4022               private, without file, pages are supplied at first use
+04 00 80 92                                     ! 0200  mov x4, -1                   no file
+05 00 80 d2                                     ! 0204  mov x5, 0                    .
+c8 1b 80 d2                                     ! 0208  mov x8, 222                  system call mmap
+01 00 00 d4                                     ! 020c  svc 0                        x0 = address, zeroed
+c0 f7 ff b7                                     ! 0210  tbnz x0, 63, fail            error?
+f3 03 00 aa                                     ! 0214  mov x19, x0                  .
+d3 ff ff 17                                     ! 0218  b back                       .

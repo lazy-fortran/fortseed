@@ -1,4 +1,4 @@
-! Seed for RISC-V with 64 bits: translates pairs of hexadecimal digits to bytes, as chain/x86_64/seed.hex.
+! Seed for RISC-V with 64 bits: translates pairs of hexadecimal digits to bytes, as x86_64/seed.hex.
 ! Status 1 for anything else.
 !
 ! x18 = argument and result of the operations, x8 = their table, x9 = first digit times 16

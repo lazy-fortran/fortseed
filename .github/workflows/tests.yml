@@ -1,0 +1,26 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+          - { arch: riscv64, runner: ubuntu-24.04, packages: qemu-user binutils-riscv64-linux-gnu }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends gfortran xxd ${{ matrix.packages }}
+      - run: make -j4 test ARCH=${{ matrix.arch }}

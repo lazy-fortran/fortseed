@@ -1,0 +1,56 @@
+= start
+  implicit none
+  external :: put_byte
+  integer :: a, b, c, i1, i2, x(7), k
+= values
+  do k = 1, 7
+    x(k) = k*k - 9
+  end do
+  a = 5
+  b = -17
+  c = 1234
+= show
+  call show(a)
+  call show(b)
+  call show(c)
+  call show(x(2))
+= procedures
+contains
+  function abs1(n) result(r)
+    integer, intent(in) :: n
+    integer :: r
+    r = mod(n, 1000000)
+    if (r < 0) r = -r
+  end function abs1
+  function f(p, q) result(r)
+    integer, intent(in) :: p, q
+    integer :: r
+    r = mod(p, 100) - mod(q, 100)*3
+  end function f
+  subroutine s(n, m, t)
+    integer, intent(inout) :: n
+    integer, intent(in) :: m
+    character(len=*), intent(in) :: t
+    integer :: i, k(3)
+    k(2) = n
+    do i = 1, len(t)
+      k(3) = mod(k(2), 1000) + ichar(t(i:i))*i
+      k(2) = k(3)
+    end do
+    n = k(2) - m
+  end subroutine s
+  recursive subroutine digits(n)
+    integer, intent(in) :: n
+    if (n < -9) call digits(n/10)
+    call put_byte(ichar('0') - mod(n, 10))
+  end subroutine digits
+  subroutine show(n)
+    integer, intent(in) :: n
+    if (n < 0) then
+      call put_byte(ichar('-'))
+      call digits(n)
+    else
+      call digits(-n)
+    end if
+    call put_byte(10)
+  end subroutine show

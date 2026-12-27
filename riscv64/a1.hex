@@ -1,4 +1,4 @@
-! A1 for RISC-V with 64 bits: hexadecimal bytes with labels, as chain/x86_64/a1.hex. The difference:
+! A1 for RISC-V with 64 bits: hexadecimal bytes with labels, as x86_64/a1.hex. The difference:
 !
 !   >name        the last 3 bytes of a jump to the name. The first one stands before it: 6f jumps, ef calls
 !

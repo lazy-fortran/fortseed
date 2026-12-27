@@ -1,5 +1,5 @@
-! F0: translates Small, a subset of Fortran, to A2.
-! Definition of the language: small.md of the repository standard.
+! F0: translates a subset of Fortran to A2.
+! Definition of the language: docs/f0.md.
 !
 ! One pass over the text. The parser calls itself along the structure of the program and writes the
 ! instructions while it reads. The value of every expression arrives in t0 of the program.
