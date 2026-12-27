@@ -1,19 +1,63 @@
-! Statements and declarations of Small.
-program statements
+! Statements, declarations, texts and modules of F0.
+module numbers
   implicit none
-  external :: get_byte, put_byte
-  integer, parameter :: size = 5, low = -3
-  character(len=1), parameter :: comma = ',', quote = ''''
-  integer :: i, j, k, total, squares(size)
-  character(len=1) :: letters(size), one
+  external :: put_byte
+  integer, parameter :: size = 5, low = -3, blank = 32
+  integer :: total, squares(size)
+contains
+  recursive subroutine digits(n)
+    integer, intent(in) :: n
+    if (n > 9) call digits(n/10)
+    call put_byte(ichar('0') + mod(n, 10))
+  end subroutine digits
+
+  subroutine show(n)
+    integer, intent(in) :: n
+    call put_byte(blank)
+    if (n < 0) then
+      call put_byte(ichar('-'))
+      call digits(-n)
+    else
+      call digits(n)
+    end if
+  end subroutine show
+end module numbers
+
+module texts
+  use numbers
+  implicit none
+  integer, parameter :: line_end = 10
+contains
+  subroutine text(s)
+    character(len=*), intent(in) :: s
+    integer :: i
+    do i = 1, len(s)
+      call put_byte(ichar(s(i:i)))
+    end do
+  end subroutine text
+
+  subroutine backwards(s)
+    character(len=*), intent(in) :: s
+    integer :: total             ! hides the variable of the module
+    do total = len(s), 1, -1
+      if (s(total:total) /= 'b') call put_byte(ichar(s(total:total)))
+    end do
+    call show(len(s))
+    call text(s)
+  end subroutine backwards
+end module texts
+
+program statements
+  use texts
+  use numbers
+  implicit none
+  integer :: i, j, k
 
   do i = 1, size
     squares(i) = i*i
-    letters(i) = achar(ichar('a') + i - 1)
   end do
   do i = size, 1, -1
     call show(squares(i))
-    call put_byte(ichar(letters(i)))
   end do
   call line()
 
@@ -29,12 +73,10 @@ program statements
   call line()
 
   total = 0
-  do i = 1, 4                    ! cycle and exit in loops inside each other
-    if (i == 2) cycle
+  do i = 1, 4                    ! exit in loops inside each other
     do j = low, 100
-      if (j < 0) cycle
       if (j > i) exit
-      do while (k_of(j) < 2)
+      do while (double(j) < 2)
         total = total + 1
         exit
       end do
@@ -42,20 +84,28 @@ program statements
     end do
   end do
   call show(total)
+  do i = 1, 9                    ! exit behind an inner loop leaves the outer one
+    do j = 1, 2
+      total = total + 1
+    end do
+    if (i == 3) exit
+  end do
+  call show(i)
+  call show(total)
 
   k = 0
   do while (k < 100)
     k = k + 7
     if (k == 14) then
-      cycle
+      call text('14')
     else if (k > 30 .and. k /= 35) then
       exit
     else if (k == 35) then
-      call text('never reached before 42')
+      call text('35, not 42')
     else
       call show(k)
     end if
-    call text(";")
+    call text('; ')
   end do
   call line()
 
@@ -64,85 +114,40 @@ program statements
   if (k < 0) then
     call text('wrong')
   else
-    call text('it''s "right"')
+    call text('its "right"! ')
   end if
-  call text("""")
   call text('')
-  call text('one')
-  one = comma
-  call character_and_text(one, one, 'abc')
-  call character_and_text(quote, letters(k - 38), achar(65))
+  call backwards('abc')
   i = 5
-  call change(i, squares(2), one)
-  call show(i)
+  call change(i, j, squares(2))
+  call show(j)
   call show(squares(2))
-  call text(one)
   call line()
-  if (i == 6) stop 7
+  if (j == 6) stop 7
   call text('not reached')
 
 contains
 
-  function k_of(n) result(r)
+  function double(n) result(r)
     integer, intent(in) :: n
     integer :: r
     r = n
     if (n == 1) return
     r = 2*n
-  end function k_of
-
-  subroutine character_and_text(a, b, s)
-    character(len=1), intent(in) :: a, b
-    character(len=*), intent(in) :: s
-    integer :: i                 ! hides the variable of the program
-    call put_byte(ichar(a))
-    call put_byte(ichar(b))
-    do i = len(s), 1, -1
-      call put_byte(ichar(s(i:i)))
-    end do
-    call show(len(s))
-    call text(s)
-  end subroutine character_and_text
+  end function double
 
   subroutine change(a, b, c)
-    integer, intent(inout) :: a
-    integer, intent(out) :: b
-    character(len=1), intent(inout) :: c
+    integer, intent(in) :: a
+    integer, intent(out) :: b, c
     integer :: local(3)
     local(1) = a
     local(2) = local(1) + 1
     local(3) = -local(2)
-    a = local(2)
-    b = local(3)
-    if (c == comma) c = '.'
+    b = local(2)
+    c = local(3)
   end subroutine change
 
-  subroutine text(s)
-    character(len=*), intent(in) :: s
-    integer :: i
-    do i = 1, len(s)
-      call put_byte(ichar(s(i:i)))
-    end do
-  end subroutine text
-
-  recursive subroutine digits(n)
-    integer, intent(in) :: n
-    if (n > 9) call digits(n/10)
-    call put_byte(ichar('0') + mod(n, 10))
-  end subroutine digits
-
-  subroutine show(n)
-    integer, intent(in) :: n
-    call put_byte(32)
-    if (n < 0) then
-      call put_byte(ichar('-'))
-      call digits(-n)
-    else
-      call digits(n)
-    end if
-  end subroutine show
-
-  subroutine line
-    call put_byte(10)
+  subroutine line()
+    call put_byte(line_end)
   end subroutine line
 end program statements

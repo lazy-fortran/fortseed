@@ -28,11 +28,11 @@ contains
     r = mod(p, 100) - mod(q, 100)*3
   end function f
   subroutine s(n, m, t)
-    integer, intent(inout) :: n
+    integer, intent(out) :: n
     integer, intent(in) :: m
     character(len=*), intent(in) :: t
     integer :: i, k(3)
-    k(2) = n
+    k(2) = m
     do i = 1, len(t)
       k(3) = mod(k(2), 1000) + ichar(t(i:i))*i
       k(2) = k(3)

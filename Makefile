@@ -42,6 +42,7 @@ test-all:
 #   NAME.expected     output of the program, for A1 the translation in the format of the seed. For Fortran it comes from gfortran with all checks
 #   NAME.input, NAME.status   input and status of the program, otherwise empty and 0
 #   rejected_NAME.*   has to be rejected with status 1, and the offending text shown
+#   stopped_NAME.f90  has to stop with status 2 and a message
 T := $(B)/tests
 PROGRAMS := $(wildcard tests/a1/*.a1 tests/a2/*.a2 tests/f0/*.f90 tests/$(ARCH)/a1/*.a1)
 test-programs: $(patsubst tests/%,$(T)/%.passed,$(basename $(PROGRAMS)))
@@ -56,7 +57,17 @@ $(T)/$(1)/rejected_%.passed: tests/$(1)/rejected_%.$(2) $(B)/$(1)
 endef
 $(eval $(call rejected,a1,a1))
 $(eval $(call rejected,a2,a2))
-$(eval $(call rejected,f0,f90))
+
+# F0 leaves wrong arguments and unknown procedures to A2, which then misses a name
+$(T)/f0/rejected_%.passed: tests/f0/rejected_%.f90 $(B)/f0 f0_runtime.a2
+	@mkdir -p $(@D)
+	( $(RUN) $(B)/f0 < $< && cat f0_runtime.a2 runtime.a2 ) > $@.a2 2> $@.error && $(RUN) $(B)/a2 < $@.a2 > /dev/null 2> $@.error; test $$? = 1
+	@test -s $@.error
+	@touch $@
+$(T)/f0/stopped_%.passed: $(T)/f0/stopped_%.program
+	timeout 20 $(RUN) $< < /dev/null > /dev/null 2> $@.error; test $$? = 2
+	@test -s $@.error
+	@touch $@
 
 $(T)/$(ARCH)/a1/%.passed: tests/$(ARCH)/a1/%.a1 tests/$(ARCH)/a1/%.expected $(B)/a1
 	@mkdir -p $(@D)
@@ -68,10 +79,10 @@ $(T)/a2/%.program: tests/a2/%.a2 $(B)/a2
 	@mkdir -p $(@D)
 	$(RUN) $(B)/a2 < $< > $@.new && mv $@.new $@
 
-$(T)/f0/%.program: tests/f0/%.f90 $(B)/f0 f0_runtime.a2
+$(T)/f0/%.program: tests/f0/%.f90 $(B)/f0 f0_runtime.a2 runtime.a2
 	@mkdir -p $(@D)
 	$(RUN) $(B)/f0 < $< > $@.a2
-	cat $@.a2 f0_runtime.a2 | $(RUN) $(B)/a2 > $@.new && mv $@.new $@
+	cat $@.a2 f0_runtime.a2 runtime.a2 | $(RUN) $(B)/a2 > $@.new && mv $@.new $@
 
 $(T)/%.passed: $(T)/%.program tests/%.expected
 	timeout 20 $(RUN) $< < $(or $(wildcard tests/$*.input),/dev/null) > $@.output; test $$? = $(if $(wildcard tests/$*.status),$(file < tests/$*.status),0)

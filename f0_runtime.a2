@@ -1,47 +1,25 @@
-! Runtime of the programs translated by F0. It is added behind their text.
-! Registers and arguments as described in f0.a2.
-
-:x_get_byte                   ! call get_byte(byte)
-stack_to t3
-load64 t3 t3 8                ! address of the argument
-load64 t1 t6 0                ! table of operations
-load64 t1 t1 0
-call_address t1
-store32 t0 t3 0
-return
-
-:x_put_byte                   ! call put_byte(byte)
-load64 t1 t6 0
-load64 t1 t1 8
-:write
+! The operations of runtime.a2 for programs translated by F0, whose arguments are addresses
+:p_get_byte.00000002
 stack_to t3
 load64 t3 t3 8
-load8 t0 t3 0
-call_address t1
+push t3
+call f_get_byte
+pop t3
+store64 t0 t3 0
 return
-
-:x_put_error_byte             ! call put_error_byte(byte)
-load64 t1 t6 0
-load64 t1 t1 10
-jump write
-
-:x_ishft                      ! t0 = ishft(t0, t1): to the left, to the right if t1 is negative
-set t2 ffffffff
-and t0 t2                     ! 32 bits, filled with zeros
-set t2 0
-jump_less t1 t2 to_the_right
-set t2 1f
-jump_less t2 t1 all_out
-shift_left t0 t1
-extend32 t0
+:p_put_byte.00000002
+stack_to t3
+load64 t3 t3 8
+load64 t0 t3 0
+push t0
+call f_put_byte
+drop 8
 return
-:to_the_right
-subtract t2 t1
-set t1 1f
-jump_less t1 t2 all_out
-shift_right t0 t2
-extend32 t0
-return
-:all_out
-set t0 0
+:p_put_error_byte.00000002
+stack_to t3
+load64 t3 t3 8
+load64 t0 t3 0
+push t0
+call f_put_error_byte
+drop 8
 return

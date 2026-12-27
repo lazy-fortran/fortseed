@@ -1,4 +1,5 @@
 program p
   implicit none
-  logical :: l
+  character(len=1) :: c
+  c = 'a'
 end program p

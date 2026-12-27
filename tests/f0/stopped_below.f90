@@ -1,6 +1,7 @@
 program p
   implicit none
   integer :: i, a(3)
-  character(len=1) :: c
-  i = 1 + c
+  i = 0
+  a(1) = 1
+  i = a(i)
 end program p

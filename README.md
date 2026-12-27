@@ -29,20 +29,22 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 | seed | 35 (107) | 38 (152) | 37 (148) |
 | A1 | 120 (405) | 146 (584) | 125 (500) |
 | A2 | 452 (2,286) | 687 (3,313) | 556 (2,827) |
-| F0, common to all | 2,106 | 2,106 | 2,106 |
+| F0, common to all | 1,022 | 1,022 | 1,022 |
+| `first_stage.f90`, the common part of all first stages | 363 | 363 | 363 |
 
 `stage.mk` holds the rules with which the other repositories build and test their stages.
 
 ## Languages
 
 `docs/` defines them: [seed format, A1, A2](docs/assembly.md) and [F0](docs/f0.md). What is not defined is rejected.
-`runtime.a2` holds the operations that the first compilers of all other languages use, `f0_runtime.a2` those of F0.
+`first_stage.f90` is the common part of the first compilers of all languages: source, names, tokens, errors, output. `runtime.a2` holds the operations that every translated
+program uses, `f0_runtime.a2` the few more of F0.
 
 ## The languages that start here
 
 | Repository | Path | State |
 |---|---|---|
-| [ffc](https://github.com/lazy-fortran/ffc), Fortran and C | F1 → ffc | runs, F1 still stands in [FortOS](https://github.com/lazy-fortran/fortos) |
+| [ffc](https://github.com/lazy-fortran/ffc), Fortran and C | F1 → ffc | runs, built from the seed |
 | [cseed](https://github.com/lazy-fortran/cseed) | C1 → C2 … → TinyCC → GCC | C2 is built from the seed |
 | [goseed](https://github.com/lazy-fortran/goseed) | G1 → G2 … → Go 1.5 → present Go | G2 is built from the seed |
 | [pyseed](https://github.com/lazy-fortran/pyseed) | Py1 → Py2 … → PyPy, or a compiler of our own | Py2 translates itself |
@@ -55,7 +57,7 @@ Until its stage 1 exists, as in cseed, stage 2 is built by the usual compiler of
 
 ### Rules for all of them
 
-1. Stage 1 is written in the Fortran of F0 and translates exactly the language in which stage 2 is written. No other Fortran is used.
+1. Stage 1 is written in the Fortran of F0, on top of `first_stage.f90`, and translates exactly the language in which stage 2 is written. No other Fortran is used.
 2. From stage 2 on, a compiler is written in its own language and translates itself to the same bytes.
 3. A stage adds files to the previous one and shares the others unchanged. The shared files stay in the simpler subset.
 4. A stage exists only if it saves more lines to read than it costs. The number of stages stays open until that is measured.
@@ -85,17 +87,14 @@ check by hand, the input of F0 is valid standard Fortran, and the four safety ru
 because this sum is what a reader has to check. Bytes and assembly count more than Fortran, since they take longer to
 read. Languages follow from their users and are therefore fixed last, from the top down: first stages, then F0, then A2, then A1.
 
-1. Write a shorter F1 of about 15,000 tokens instead of 26,000, with the present F0. F1 may be redesigned completely, like all stages. C1 (832 lines, 5,800 tokens) and G1 (911 lines, 6,700 tokens) are done.
-   What made them short: `c2.c` and `g2.go` were changed so that they need less from stage 1, and all values have 64 bits.
-2. Count which constructs they use and how often. For each construct, compare its cost in F0 with the lines that it saves in all first stages together. Records, constant
-   tables, `select case` and more than one source file, for a tokenizer and an A2 writer that all first stages share, are the first candidates.
-   C1 and G1 have the same profile, here C1 / G1: calls 344 / 341, `if` with one statement 79 / 85, comparisons with 0 or 1 72 / 67, `ichar` of a constant 54 / 61, `do` 27 / 27, functions 8 / 8.
-   `logical` functions and symbols written as texts would save most. Neither uses `cycle`, `achar`, `.not.`, arrays of characters or `intent(inout)`.
-3. Compare designs of F0 with this sum: the present one, a table-driven parser, and a smaller Fortran in A2 that translates a larger one written in Fortran.
+1. Done: short first stages for three languages, C1 (564 lines, 3,700 tokens), G1 (619 lines, 4,200 tokens) and F1 (1,340 lines, 9,700 tokens). F1 is longer because it translates ffc directly,
+   a source of 24,000 lines, and not a small second stage. An F2 in between would add more lines than it saves.
+2. Done: F0 designed again for these three. Its grammar is a table in which every rule also contains the instructions to write. It has half the lines of the first version, checks indices and
+   divisions, and learned only what the first stages need: `module` for the file that they share, and `logical`.
+3. Use fewer constructs in the sources that the first stages translate, where these stay as readable, and remove them from the first stages.
 4. Do the same for A2 and A1. A2 lacks a shift to the right that keeps the sign. G1, G2 and R2 need six instructions for it. A2 exists three times, although only its table of instructions depends on the processor. Candidates are a common part written once in A2 and
    translated on every processor by a smaller A2 that knows few instructions, an A2 without A1, and an A1 with conditional jumps to names.
-5. Decide on checks of indices in F0. The first stages run only on sources that we have read, but every other stage has the checks.
-6. Let ffc and FortOS build from this repository instead of their own copy.
+5. Let ffc and FortOS build from this repository instead of their own copy.
 
 Open:
 

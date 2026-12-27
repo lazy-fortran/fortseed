@@ -1,9 +1,11 @@
 program p
   implicit none
-  integer :: i, a(3)
-  character(len=1) :: c
+  integer :: i
+  i = 1
+  call s(i)
 contains
   subroutine s(n)
-    integer :: n
+    integer, intent(inout) :: n
+    n = n + 1
   end subroutine s
 end program p

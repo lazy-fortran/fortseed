@@ -97,7 +97,7 @@ contains
     end if
     p = number(depth - 1)
     q = number(depth - 1)
-    select case (between(1, 12))
+    select case (between(1, 11))
     case (1)
       e = bounded('('//p//' + '//q//')')
     case (2)
@@ -115,13 +115,11 @@ contains
     case (8)
       e = 'iand('//p//', '//q//')'
     case (9)
-      e = 'ior('//p//', '//q//')'
+      e = '('//p//')*(1 - 2)'
     case (10)
-      e = 'ieor('//p//', '//q//')'
-    case (11)
-      e = bounded('ishft('//p//', mod('//q//', 33))')
+      e = 'ishft(iand('//p//', 2147483647), -mod(abs1('//q//'), 32))'
     case default
-      e = 'ichar(achar(iand('//p//', 127)))'
+      e = 'iand(ishft('//p//', -20), 15) + ichar(''k'')'
     end select
   end function number
 
@@ -185,7 +183,7 @@ contains
       text = text//', '//any_number(-1, 7)
       text = text//one_of([character(len=width) :: '', ', 2', ', -1'])//newline
       text = text//'  if ('//condition(0)//') '
-      text = text//one_of([character(len=width) :: 'cycle', 'exit'])//newline
+      text = text//'exit'//newline
       text = text//indented(statements(depth - 1))//'  c = c + '//i//newline//'  c = '//bounded('c')//newline//'end do'//newline
     end select
   end function statement
@@ -237,7 +235,7 @@ contains
     if (status /= 0) return                                      ! a result outside of 32 bits: not valid
     compared = compared + 1
     output = output_of('exec 2>&1; '//starter//build//'/f0 < '//source//' > '//work// &
-      '/text && cat f0_runtime.a2 >> '// &
+      '/text && cat f0_runtime.a2 runtime.a2 >> '// &
       work//'/text && '//starter//build//'/a2 < '//work//'/text > '//work//'/program && timeout 20 '//starter//work//'/program', &
         status)
     if (status == 0 .and. output == expected .and. len(output) == len(expected)) return

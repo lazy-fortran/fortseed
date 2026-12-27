@@ -1,10 +1,11 @@
 # Rules for the repositories of the other languages. Their Makefile sets
-#   FIRST     name of stage 1, for example c1. It is written in the Fortran of F0, in the file c1.f90. Empty as long as it does not exist
+#   FIRST     name of stage 1, for example c1. It is written in the Fortran of F0, in the file c1.f90, and uses
+#             the module first_stage of this repository. Empty as long as it does not exist
 #   STAGE     name of the compiler that it translates, for example c2
 #   SOURCES   the files of that one, in the order in which they are translated
 #   SUFFIX    of the test programs, for example c
 # and gives a rule for build/host, the same compiler built by the usual compiler of the language. With stage 1 this is only a test:
-# both ways have to lead to the same bytes. gfortran runs stage 1 with all checks, because F0 does not check indices.
+# both ways have to lead to the same bytes. gfortran also checks stage 1 itself, because F0 does not know types.
 #
 # Test programs, in tests/ for the compiler and in tests/FIRST/ for stage 1, each of them translated and run on its own:
 #   NAME.SUFFIX            has to give NAME.expected, with NAME.input as input if there is one.
@@ -26,12 +27,15 @@ $(S)/f0:
 	+$(MAKE) -C $(FORTSEED) ARCH=$(ARCH) all
 
 ifneq ($(FIRST),)
+FIRST_SOURCES := $(FORTSEED)/first_stage.f90 $(FIRST).f90
+$(FORTSEED)/first_stage.f90: $(S)/f0
 $(B)/$(FIRST): $(FIRST).f90 $(S)/f0
 	@mkdir -p $(B)
-	$(RUN) $(S)/f0 < $< > $@.a2
-	cat $@.a2 $(FORTSEED)/f0_runtime.a2 | $(RUN) $(S)/a2 > $@.new && mv $@.new $@
+	cat $(FIRST_SOURCES) | $(RUN) $(S)/f0 > $@.a2
+	cat $@.a2 $(FORTSEED)/f0_runtime.a2 $(FORTSEED)/runtime.a2 | $(RUN) $(S)/a2 > $@.new && mv $@.new $@
 $(B)/checked: $(FIRST).f90 $(SOURCES) $(B)/$(FIRST)
-	gfortran -std=f2008 -Wall -Wextra -Werror -Wno-integer-division -fcheck=all -fsanitize=undefined -fno-sanitize-recover -o $@.new $< $(FORTSEED)/tests/bytes.f90
+	gfortran -std=f2008 -Wall -Wextra -Werror -Wno-integer-division -fcheck=all -fsanitize=undefined -fno-sanitize-recover \
+		-J$(B) -o $@.new $(FIRST_SOURCES) $(FORTSEED)/tests/bytes.f90
 	cat $(SOURCES) | $(B)/checked.new > $@.a2
 	cat $(SOURCES) | $(RUN) $(B)/$(FIRST) | cmp - $@.a2
 	mv $@.new $@

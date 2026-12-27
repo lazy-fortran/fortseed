@@ -1,9 +1,10 @@
-! Operators, their order and the functions of Small.
+! Operators, their order and the functions of F0.
 program expressions
   implicit none
   external :: put_byte
   integer :: a, b, i
   integer, parameter :: big = 2147483647
+  logical :: found
 
   a = 7
   b = -3
@@ -20,15 +21,11 @@ program expressions
   call show(a*14/3*3)
   call show(big)
   call show(-big - 1 + 1)
-  call show(iand(a, 5) + ior(8, 1) + ieor(a, 2))
+  call show(iand(a, 5))
   call show(iand(-1, 255))
-  call show(ishft(1, 31))
-  call show(ishft(-1, -28))
-  call show(ishft(-1, 4))
-  call show(ishft(a, 32))
-  call show(ishft(a, -32))
-  call show(ishft(a, 0))
-  call show(ishft(1000, b))
+  call show(ishft(1000, -3))
+  call show(ishft(a, -0))
+  call show(iand(ishft(b, -(a + 21)), 15))
   call show(&
     a + &   ! a comment
     1)
@@ -41,10 +38,22 @@ program expressions
   if (.not. a < b .and. (a == 7 .or. b == 7)) call show(1)
   if (.not. (a > b) .or. a /= 7 .and. b == -3) call show(2)
   if (.not. (.not. a >= 7)) call show(3)
-  if (achar(a + 90) == 'a') call show(4)
-  if ('a' < 'b' .and. 'Z' <= 'Z' .and. 'b' > 'a' .and. 'a' >= 'Z' .and. 'x' /= 'y') call show(5)
+  if (a + 90 == ichar('a')) call show(4)
+  if (is_between(a, 7, 8) .and. .not. is_between(b, 7, 8)) call show(5)
+  found = .false.
+  if (found .or. .not. is_between(a, 1, 7)) call show(6)
+  found = a > b
+  if (found) call show(7)
+  found = .true. .and. .not. found
+  if (.not. found) call show(8)
   call put_byte(10)
 contains
+  function is_between(n, least, most) result(yes)
+    integer, intent(in) :: n, least, most
+    logical :: yes
+    yes = least <= n .and. n <= most
+  end function is_between
+
   subroutine flag(i)
     integer, intent(in) :: i
     integer :: x, y, bits
