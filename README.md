@@ -29,14 +29,14 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 | seed | 35 (107) | 38 (152) | 37 (148) |
 | A1 | 120 (405) | 146 (584) | 125 (500) |
 | A2 | 452 (2,286) | 687 (3,313) | 556 (2,827) |
-| F0, common to all | 1,022 | 1,022 | 1,022 |
+| F0, common to all | 1,038 | 1,038 | 1,038 |
 | `first_stage.f90`, the common part of all first stages | 363 | 363 | 363 |
 
 `stage.mk` holds the rules with which the other repositories build and test their stages.
 
 ## Languages
 
-`docs/` defines them: [seed format, A1, A2](docs/assembly.md) and [F0](docs/f0.md). What is not defined is rejected.
+`docs/` defines them: [seed format, A1, A2](docs/assembly.md) and [F0](docs/f0.md). The [rationale](docs/rationale.md) gives the reasons for Fortran. What is not defined is rejected.
 `first_stage.f90` is the common part of the first compilers of all languages: source, names, tokens, errors, output. `runtime.a2` holds the operations that every translated
 program uses, `f0_runtime.a2` the few more of F0.
 

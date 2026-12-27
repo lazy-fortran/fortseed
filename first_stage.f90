@@ -249,13 +249,13 @@ contains
     source(length) = c
   end subroutine add_source
 
-  function is_digit(c) result(yes)
+  pure function is_digit(c) result(yes)
     integer, intent(in) :: c
     logical :: yes
     yes = c >= ichar('0') .and. c <= ichar('9')
   end function is_digit
 
-  function is_letter(c) result(yes)
+  pure function is_letter(c) result(yes)
     integer, intent(in) :: c
     logical :: yes
     yes = c >= ichar('a') .and. c <= ichar('z') .or. c >= ichar('A') .and. c <= ichar('Z') .or. c == ichar('_')
@@ -383,7 +383,7 @@ contains
     if (kind /= k_end) call go_to(token + 1)
   end subroutine next_token
 
-  function is(s) result(yes)                     ! this symbol of one or two characters stands here
+  pure function is(s) result(yes)                     ! this symbol of one or two characters stands here
     character(len=*), intent(in) :: s
     logical :: yes
     integer :: wanted
@@ -392,7 +392,7 @@ contains
     yes = kind == wanted
   end function is
 
-  function is_word(word) result(yes)             ! the name or word with this number stands here
+  pure function is_word(word) result(yes)             ! the name or word with this number stands here
     integer, intent(in) :: word
     logical :: yes
     yes = kind == k_name .and. value == word

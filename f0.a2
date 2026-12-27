@@ -26,6 +26,7 @@
 !    50 labels    58 bytes of the variables of the program    60 bytes of the frame
 !    68 first free symbol    70 first symbol of the procedure, 0 outside    78 label for exit
 !    80 the value of the expression: 0 in t0, 1 in memory at t0, 2 a text at t0
+!    88 last symbol found    90 kind of an argument    98 last argument declared    a0 1 behind the first intent(out)
 !   1000 symbols    40000 places in the grammar that were found before    60000 source
 ! A call of a rule: 0 its labels    8 name: first character    10 length    18 KIND, or step of a loop    20 limit of a loop
 !    28 label for exit before this loop
@@ -790,6 +791,14 @@ store64 t0 t2 18
 add t0 t1
 store64 t0 t6 58
 jump fits
+:output_begins                ! arguments with intent(out) stand behind the others
+set t0 1
+store64 t0 t6 a0
+jump fits
+:input_begins
+load64 t0 t6 a0
+jump_is t0 0 fits
+jump error
 :declared_number
 set t1 3
 jump declared
@@ -803,6 +812,9 @@ jump_is t2 0 error
 load64 t0 t2 10
 jump_is_not t0 6 error
 store64 t1 t2 10
+load64 t0 t6 98               ! in the same order as in the head
+jump_less t2 t0 error
+store64 t2 t6 98
 jump fits
 
 ! ------ Procedures and calls
@@ -815,6 +827,9 @@ jump fits
 load64 t0 t6 68
 add_number t0 ffffffd8
 store64 t0 t6 70
+store64 t0 t6 98
+set t0 0
+store64 t0 t6 a0
 jump begin_body
 :end_procedure
 load64 t0 t6 70
@@ -987,6 +1002,8 @@ return
 "#new_variable " >new_variable
 "#elements " >elements
 "#place " >place
+"#input_begins " >input_begins
+"#output_begins " >output_begins
 "#declared_number " >declared_number
 "#declared_text " >declared_text
 "#begin_body " >begin_body
@@ -1029,7 +1046,7 @@ return
 "#module 'module' name keep line head 'contains' line { procedure line } 'end' 'module' name same_name "
 "#head { 'use' name line } 'implicit' 'none' line { 'external' '::' name { ',' name } line } { declaration line } "
 
-"#procedure [ 'recursive' ] ( 'subroutine' | 'function' ) name keep begin_procedure "
+"#procedure ( 'pure' [ 'recursive' ] 'function' | [ 'recursive' ] 'subroutine' ) name keep begin_procedure "
 "  '(' [ new_argument_name { ',' new_argument_name } ] ')' place_arguments [ 'result' '(' result_name ')' ] line "
 "  { declaration line } <:$1;> block leave "
 "  argument_kinds 'end' ( 'subroutine' <:p_*.&;> | 'function' <:f_*.&;> ) name same_name end_procedure "
@@ -1040,9 +1057,9 @@ return
 ! ------ Declarations
 
 "#declaration ( 'integer' | 'logical' ) ( ',' ( 'parameter' '::' new_constant_name { ',' new_constant_name } | "
-"      'intent' '(' ( 'in' | 'out' ) ')' '::' number_name { ',' number_name } ) | "
+"      'intent' '(' ( 'in' input_begins | 'out' output_begins ) ')' '::' number_name { ',' number_name } ) | "
 "    '::' new_variable_name { ',' new_variable_name } ) | "
-"  'character' '(' 'len' '=' '*' ')' ',' 'intent' '(' 'in' ')' '::' new_text_name { ',' new_text_name } "
+"  'character' '(' 'len' '=' '*' ')' ',' 'intent' '(' 'in' input_begins ')' '::' new_text_name { ',' new_text_name } "
 "#new_constant_name name keep '=' ( '-' constant negate | constant ) new_constant "
 "#constant number | name keep symbol constant_name "
 "#number_name name keep declared_number "

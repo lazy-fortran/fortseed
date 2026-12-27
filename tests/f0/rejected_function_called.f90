@@ -3,7 +3,7 @@ program p
   integer :: i, a(3)
   call f(1)
 contains
-  function f(n) result(r)
+  pure function f(n) result(r)
     integer, intent(in) :: n
     integer :: r
     r = n

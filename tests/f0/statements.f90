@@ -128,7 +128,7 @@ program statements
 
 contains
 
-  function double(n) result(r)
+  pure function double(n) result(r)
     integer, intent(in) :: n
     integer :: r
     r = n

@@ -16,21 +16,21 @@
   call show(x(2))
 = procedures
 contains
-  function abs1(n) result(r)
+  pure function abs1(n) result(r)
     integer, intent(in) :: n
     integer :: r
     r = mod(n, 1000000)
     if (r < 0) r = -r
   end function abs1
-  function f(p, q) result(r)
+  pure function f(p, q) result(r)
     integer, intent(in) :: p, q
     integer :: r
     r = mod(p, 100) - mod(q, 100)*3
   end function f
-  subroutine s(n, m, t)
-    integer, intent(out) :: n
+  subroutine s(m, t, n)
     integer, intent(in) :: m
     character(len=*), intent(in) :: t
+    integer, intent(out) :: n
     integer :: i, k(3)
     k(2) = m
     do i = 1, len(t)

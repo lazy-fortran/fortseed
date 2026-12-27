@@ -168,8 +168,8 @@ contains
       target = one_of([character(len=width) :: 'a', 'b', 'c', 'x(2)', 'x(1 + mod(abs1('//letter()//'), 7))'])
       text = target//' = '//bounded(number(2))//newline
     case (2)
-      text = 'call s('//one_of([character(len=width) :: 'a', 'x(4)'])
-      text = text//', '//bounded(number(1))//', ''text'')'//newline
+      text = 'call s('//bounded(number(1))//', ''text'', '
+      text = text//one_of([character(len=width) :: 'a', 'x(4)'])//')'//newline
     case (3, 4)
       text = 'if ('//condition(1)//') then'//newline
       text = text//indented(statements(depth - 1))

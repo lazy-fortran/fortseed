@@ -48,7 +48,7 @@ program expressions
   if (.not. found) call show(8)
   call put_byte(10)
 contains
-  function is_between(n, least, most) result(yes)
+  pure function is_between(n, least, most) result(yes)
     integer, intent(in) :: n, least, most
     logical :: yes
     yes = least <= n .and. n <= most
@@ -69,7 +69,7 @@ contains
     call put_byte(bits + 60)
   end subroutine flag
 
-  recursive function factorial(n) result(r)
+  pure recursive function factorial(n) result(r)
     integer, intent(in) :: n
     integer :: r
     if (n <= 1) then
@@ -79,7 +79,7 @@ contains
     end if
   end function factorial
 
-  recursive function ackermann(m, n) result(r)
+  pure recursive function ackermann(m, n) result(r)
     integer, intent(in) :: m, n
     integer :: r
     if (m == 0) then
