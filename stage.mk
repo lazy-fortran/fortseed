@@ -1,6 +1,6 @@
 # Rules for the repositories of the other languages. Their Makefile sets
 #   FIRST     name of stage 1, for example c1. It is written in the Fortran of F0, in the file c1.f90, and uses
-#             the module first_stage of this repository. Empty as long as it does not exist
+#             the modules first_stage and small_language of this repository. Empty as long as it does not exist
 #   STAGE     name of the compiler that it translates, for example c2
 #   SOURCES   the files of that one, in the order in which they are translated
 #   SUFFIX    of the test programs, for example c
@@ -27,7 +27,7 @@ $(S)/f0:
 	+$(MAKE) -C $(FORTSEED) ARCH=$(ARCH) all
 
 ifneq ($(FIRST),)
-FIRST_SOURCES := $(FORTSEED)/first_stage.f90 $(FIRST).f90
+FIRST_SOURCES := $(FORTSEED)/first_stage.f90 $(FORTSEED)/small_language.f90 $(FIRST).f90
 # stage.mk stands for the version of fortseed: with another one everything is built again
 $(B)/$(FIRST): $(FIRST).f90 $(S)/f0 $(FORTSEED)/stage.mk
 	@mkdir -p $(B)

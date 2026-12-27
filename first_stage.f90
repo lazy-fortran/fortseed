@@ -93,6 +93,14 @@ contains
     call put_byte(line_end)
   end subroutine out_signed
 
+  subroutine out_memory(s, base, distance)       ! an instruction with an address: number of a register, distance
+    character(len=*), intent(in) :: s
+    integer, intent(in) :: base, distance
+    call out(s)
+    call out_hex(base)
+    call out_signed(' ', distance)
+  end subroutine out_memory
+
   subroutine out_name(s, name)                   ! an instruction with a name at its end
     character(len=*), intent(in) :: s
     integer, intent(in) :: name
@@ -408,6 +416,18 @@ contains
     taken = is_word(word)
     if (taken) call next_token()
   end subroutine take_word
+
+  subroutine expect_word(word)
+    integer, intent(in) :: word
+    call take_word(word)
+    if (.not. taken) call error('another word expected')
+  end subroutine expect_word
+
+  subroutine take_end(s)                         ! taken = the list ends here with s, otherwise a comma stood here
+    character(len=*), intent(in) :: s
+    if (.not. is(s)) call expect(',')
+    call take(s)
+  end subroutine take_end
 
   subroutine expect(s)
     character(len=*), intent(in) :: s

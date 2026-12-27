@@ -30,14 +30,16 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 | A1 | 120 (405) | 146 (584) | 125 (500) |
 | A2 | 452 (2,286) | 687 (3,313) | 556 (2,827) |
 | F0, common to all | 1,038 | 1,038 | 1,038 |
-| `first_stage.f90`, the common part of all first stages | 362 | 362 | 362 |
+| `first_stage.f90`, the common part of all first stages | 379 | 379 | 379 |
+| `small_language.f90`, the common part of all but F1 | 342 | 342 | 342 |
 
 `stage.mk` holds the rules with which the other repositories build and test their stages.
 
 ## Languages
 
 `docs/` defines them: [seed format, A1, A2](docs/assembly.md) and [F0](docs/f0.md). The [rationale](docs/rationale.md) gives the reasons for Fortran. What is not defined is rejected.
-`first_stage.f90` is the common part of the first compilers of all languages: source, names, tokens, errors, output. `runtime.a2` holds the operations that every translated
+`first_stage.f90` is the common part of the first compilers of all languages: source, names, tokens, errors, output. `small_language.f90` adds the
+meaning of names, functions and expressions for languages with numbers, truth values and arrays only: C1, G1 and R1. `runtime.a2` holds the operations that every translated
 program uses, `f0_runtime.a2` the few more of F0.
 
 ## The languages that start here
@@ -51,13 +53,13 @@ program uses, `f0_runtime.a2` the few more of F0.
 | [passeed](https://github.com/lazy-fortran/passeed) | Pa1 → Pa2 … → Free Pascal | plan |
 | [luaseed](https://github.com/lazy-fortran/luaseed) | L1 → L2 …, Lua in Lua | plan |
 | [adaseed](https://github.com/lazy-fortran/adaseed) | Ad1 → Ad2 …, Ada in Ada | Ad2 translates itself |
-| [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 … → rustc | R2 translates itself |
+| [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 … → rustc | R2 is built from the seed |
 
-Until its stage 1 exists, as in cseed, stage 2 is built by the usual compiler of its language. [FortOS](https://github.com/lazy-fortran/fortos), the operating system, needs fortseed and ffc only.
+Until its stage 1 exists, stage 2 is built by the usual compiler of its language. [FortOS](https://github.com/lazy-fortran/fortos), the operating system, needs fortseed and ffc only.
 
 ### Rules for all of them
 
-1. Stage 1 is written in the Fortran of F0, on top of `first_stage.f90`, and translates exactly the language in which stage 2 is written. No other Fortran is used.
+1. Stage 1 is written in the Fortran of F0, on top of `first_stage.f90` and, except for F1, `small_language.f90`, and translates exactly the language in which stage 2 is written. No other Fortran is used.
 2. From stage 2 on, a compiler is written in its own language and translates itself to the same bytes.
 3. A stage adds files to the previous one and shares the others unchanged. The shared files stay in the simpler subset.
 4. A stage exists only if it saves more lines to read than it costs. The number of stages stays open until that is measured.
@@ -87,9 +89,10 @@ check by hand, the input of F0 is valid standard Fortran, and the four safety ru
 because this sum is what a reader has to check. Bytes and assembly count more than Fortran, since they take longer to
 read. Languages follow from their users and are therefore fixed last, from the top down: first stages, then F0, then A2, then A1.
 
-1. Done: short first stages for three languages, C1 (564 lines, 3,700 tokens), G1 (619 lines, 4,200 tokens) and F1 (1,347 lines, 9,700 tokens). F1 is longer because it translates ffc directly,
+1. Done: short first stages for four languages, C1 (384 lines, 2,300 tokens), G1 (412 lines, 2,600 tokens), R1 (548 lines, 3,400 tokens) and F1 (1,394 lines, 10,100 tokens). Py1 and Ad1 are next.
+   What C1, G1 and R1 share is written once, which made the three together 17 % shorter. F1 is longer because it translates ffc directly,
    a source of 24,000 lines, and not a small second stage. An F2 in between would add more lines than it saves.
-2. Done: F0 designed again for these three. Its grammar is a table in which every rule also contains the instructions to write. It has half the lines of the first version, checks indices and
+2. Done: F0 designed again for C1, G1 and F1. Its grammar is a table in which every rule also contains the instructions to write. It has half the lines of the first version, checks indices and
    divisions, and learned only what the first stages need: `module` for the file that they share, and `logical`.
 3. Use fewer constructs in the sources that the first stages translate, where these stay as readable, and remove them from the first stages.
 4. Do the same for A2 and A1. A2 lacks a shift to the right that keeps the sign. G1, G2 and R2 need six instructions for it. A2 exists three times, although only its table of instructions depends on the processor. Candidates are a common part written once in A2 and
