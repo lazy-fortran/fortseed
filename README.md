@@ -51,14 +51,15 @@ program uses, `f0_runtime.a2` the few more of F0.
 | Repository | Path | State |
 |---|---|---|
 | [ffc](https://github.com/lazy-fortran/ffc), Fortran and C | F1 → ffc | runs, built from the seed |
-| [cseed](https://github.com/lazy-fortran/cseed) | C1 → C2 → C3 → GCC | GCC 4.0.4 is built from the seed |
+| [cseed](https://github.com/lazy-fortran/cseed) | C1 → C2 → C3 → GCC 4.0.4 → GCC 16.2 | GCC for C and C++ is built from the seed on x86-64 |
 | [linuxseed](https://github.com/lazy-fortran/linuxseed) | GCC 4.0.4 of ffc or cseed → GCC 15.3 → Linux 6.12 with musl and BusyBox | runs, build lists under the licences of these programs |
 | [goseed](https://github.com/lazy-fortran/goseed) | G1 → G2 → G3 → Go 1.5.4 → Go 1.27.5 | Go 1.27.5 is built from the seed, the same bytes as the official one |
-| [pyseed](https://github.com/lazy-fortran/pyseed) | Py1 → Py2 … → PyPy, or a compiler of our own | Py2 translates itself |
+| [pyseed](https://github.com/lazy-fortran/pyseed) | Py2 | translates itself, for the [comparison of languages](https://github.com/lazy-fortran/seedbench) |
 | [passeed](https://github.com/lazy-fortran/passeed) | Pa1 → Pa2 … → Free Pascal | plan |
-| [luaseed](https://github.com/lazy-fortran/luaseed) | L1 → L2 …, Lua in Lua | plan |
-| [adaseed](https://github.com/lazy-fortran/adaseed) | Ad1 → Ad2 …, Ada in Ada | Ad2 translates itself |
+| [adaseed](https://github.com/lazy-fortran/adaseed) | Ad1 → Ad2 … → GNAT | Ad2 translates itself |
 | [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 → R3 → rustc | rustc 1.100 and `cargo` are built from the seed on x86-64. rustc translates itself to the same bytes, also when the first one comes from the official rustc |
+
+A language gets a way of its own if its usual compiler needs itself. C++ grows from C, as GCC does. The programs behind Python, Lua, Perl or Ruby are written in C, so GCC builds them as usual.
 
 Until its stage 1 exists, stage 2 is built by the usual compiler of its language. [FortOS](https://github.com/lazy-fortran/fortos), the operating system, needs fortseed and ffc only.
 
