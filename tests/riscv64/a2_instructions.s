@@ -18,9 +18,13 @@
  j .+12
  .quad \n
 .endm
-.macro save
+.macro far d
+1: auipc x5, %pcrel_hi(\d)
+ jalr x0, %pcrel_lo(1b)(x5)
+.endm
+.macro save size
  auipc x1, 0
- addi x1, x1, 20
+ addi x1, x1, \size
  addi x2, x2, -8
  sd x1, 0(x2)
 .endm
@@ -61,7 +65,7 @@ place x18, 0x20
 sw x22, 0x20(x5)
 place x23, -8
 sd x25, -8(x5)
-save
+save 20
 jalr x0, 0(x21)
 addi x5, x22, 3
 andi x5, x5, -4
@@ -89,26 +93,26 @@ lw x5, 16(x21)
 add x21, x21, x5
 j .+8
 .long here - (. - 16)
-j here
-bne x19, x20, .+8
-j here
-beq x21, x22, .+8
-j there
-bge x23, x24, .+8
-j here
-blt x18, x25, .+8
-j there
+far here
+bne x19, x20, .+12
+far here
+beq x21, x22, .+12
+far there
+bge x23, x24, .+12
+far here
+blt x18, x25, .+12
+far there
 number x5, 0x21
-bne x18, x5, .+8
-j here
+bne x18, x5, .+12
+far here
 number x5, -1
-beq x24, x5, .+8
-j there
-bltu x19, x24, .+8
-j here
+beq x24, x5, .+12
+far there
+bltu x19, x24, .+12
+far here
 number x5, 0x21
-bltu x20, x5, .+8
-j there
-save
-j there
+bltu x20, x5, .+12
+far there
+save 24
+far there
 there:

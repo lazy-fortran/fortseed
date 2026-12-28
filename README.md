@@ -31,7 +31,7 @@ Lines with code, all of them to be read by somebody who wants to trust the resul
 | seed | 35 (107) | 38 (152) | 37 (148) |
 | A1 | 186 (666) | 193 (772) | 189 (756) |
 | the 79 instructions that A1 needs for A2 | 79 | 79 | 79 |
-| A2, common to all | 351 (3,369) | 351 (4,885) | 351 (4,684) |
+| A2, common to all | 351 (3,369) | 351 (5,371) | 351 (4,684) |
 | A2, table of the processor | 61 | 67 | 62 |
 | F0, common to all | 1,038 | 1,038 | 1,038 |
 | `first_stage.f90`, the common part of all first stages | 371 | 371 | 371 |

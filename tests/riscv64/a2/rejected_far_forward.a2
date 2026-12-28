@@ -1,4 +1,0 @@
-! further than 1 MB
-jump end
-zeros 100000
-:end

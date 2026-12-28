@@ -1,14 +1,14 @@
 ! Jumps, calls and addresses over distances with many different bits, in both directions
 copy t7 t0
 jump first
-zeros 5a5a4
+zeros 15a5a4
 :second
 set t0 32
 call write
 call_address t6
 call third
 jump last
-zeros 95a58
+zeros 295a58
 :first
 address t6 fourth
 set t0 31

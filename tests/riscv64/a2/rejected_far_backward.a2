@@ -1,4 +1,0 @@
-! further than 1 MB
-:start
-zeros 100000
-jump start

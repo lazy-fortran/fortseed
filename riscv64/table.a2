@@ -1,7 +1,7 @@
 ! The instructions of A2 for RISC-V with 64 bits. t0 to t7 are the registers x18 to x25. The bytes contain x18, to which the fields add 0 to 7. x1 and x5
 ! are free for use in an instruction, x2 is the stack pointer.
 
-:reach f0 ff 0f 00             ! of jumps, less than the instruction could do by the bytes before it
+:reach f0 f7 ff 7f             ! of jumps, less than the instruction could do by the bytes before it
 :alignment 03                  ! 0 or 3: instructions start anywhere or at multiples of 4
 :distance_row "d1" "R1" 04 fc ff ff ff 00  ! for the statement > and a name
 
@@ -16,10 +16,9 @@
 "I" 34 34 14 00             !   its lower 12 bits
 "P" 3b 3b 07 00             !   in instructions that store: bits 0 to 4
 "Q" 34 39 19 00             !   and 5 to 11
-"J" 35 36 15 01             ! distance of a jump: bits 1 to 10
-"K" 34 3f 14 01             !   bit 11
-"L" 2c 38 0c 01             !   bits 12 to 19
-"M" 2b 3f 1f 01             !   bit 20
+"J" 20 2c 0c 01             ! distance of a jump: upper 20 bits, for auipc
+"K" 34 3f 0c 01             !   and bit 11 added to them, because the lower 12 bits have a sign
+"L" 34 34 14 01             !   its lower 12 bits, for jalr. They count from auipc, 4 bytes before, so jalr contains a 4
 "W" 00 00 00 00             ! 64 bits
 "R" 20 20 00 01             ! the distance to a name
 
@@ -56,16 +55,16 @@
 "store64 " "r1r2n3"  "U3V3" 04 b7 02 00 00  "T2" 04 b3 82 22 01  "T1P3Q3" 04 23 b0 22 01  00      ! lui x5, n. add x5, x5, b. sd a, n(x5)
 "address " "r1d2"  "D1" 04 17 09 00 00  "S1" 04 83 22 09 01  "D1S1" 04 33 09 59 00  04 6f 00 80 00  "R2" 04 10 00 00 00  00  ! auipc a, 0. the distance stands behind the instructions. add a, a, x5
 ! Jumps and calls. A condition is turned round and jumps over the jump
-"jump " "d1"  "J1K1L1M1" 04 6f 00 00 00  00                                                       ! j d
-"jump_equal " "r1r2d3"  "S1T2" 04 63 14 29 01  "J3K3L3M3" 04 6f 00 00 00  00                      ! bne a, b, +8. j d
-"jump_not_equal " "r1r2d3"  "S1T2" 04 63 04 29 01  "J3K3L3M3" 04 6f 00 00 00  00                  ! beq a, b, +8. j d
-"jump_less " "r1r2d3"  "S1T2" 04 63 54 29 01  "J3K3L3M3" 04 6f 00 00 00  00                       ! bge a, b, +8. j d
-"jump_less_equal " "r1r2d3"  "S2T1" 04 63 44 29 01  "J3K3L3M3" 04 6f 00 00 00  00                 ! blt b, a, +8. j d
-"jump_outside " "r1r2d3"  "S1T2" 04 63 64 29 01  "J3K3L3M3" 04 6f 00 00 00  00                    ! bltu a, b, +8. j d
-"jump_outside_number " "r1n2d3"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "S1" 04 63 64 59 00  "J3K3L3M3" 04 6f 00 00 00  00  ! lui x5, n. addiw x5, x5, n. bltu a, x5, +8. j d
-"jump_is " "r1n2d3"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "S1" 04 63 14 59 00  "J3K3L3M3" 04 6f 00 00 00  00  ! lui x5, n. addiw x5, x5, n. bne a, x5, +8. j d
-"jump_is_not " "r1n2d3"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "S1" 04 63 04 59 00  "J3K3L3M3" 04 6f 00 00 00  00  ! lui x5, n. addiw x5, x5, n. beq a, x5, +8. j d
-"call " "d1"  10 97 00 00 00 93 80 40 01 13 01 81 ff 23 30 11 00  "J1K1L1M1" 04 6f 00 00 00  00   ! return address to the stack. j d
+"jump " "d1"  "J1K1" 04 97 02 00 00  "L1" 04 67 80 42 00  00  ! auipc x5, d. jalr x0, d(x5)
+"jump_equal " "r1r2d3"  "S1T2" 04 63 16 29 01  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! bne a, b, +12. auipc x5, d. jalr x0, d(x5)
+"jump_not_equal " "r1r2d3"  "S1T2" 04 63 06 29 01  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! beq a, b, +12. auipc x5, d. jalr x0, d(x5)
+"jump_less " "r1r2d3"  "S1T2" 04 63 56 29 01  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! bge a, b, +12. auipc x5, d. jalr x0, d(x5)
+"jump_less_equal " "r1r2d3"  "S2T1" 04 63 46 29 01  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! blt b, a, +12. auipc x5, d. jalr x0, d(x5)
+"jump_outside " "r1r2d3"  "S1T2" 04 63 66 29 01  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! bltu a, b, +12. auipc x5, d. jalr x0, d(x5)
+"jump_outside_number " "r1n2d3"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "S1" 04 63 66 59 00  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! lui x5, n. addiw x5, x5, n. bltu a, x5, +12. auipc x5, d. jalr x0, d(x5)
+"jump_is " "r1n2d3"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "S1" 04 63 16 59 00  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! lui x5, n. addiw x5, x5, n. bne a, x5, +12. auipc x5, d. jalr x0, d(x5)
+"jump_is_not " "r1n2d3"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "S1" 04 63 06 59 00  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! lui x5, n. addiw x5, x5, n. beq a, x5, +12. auipc x5, d. jalr x0, d(x5)
+"call " "d1"  10 97 00 00 00 93 80 80 01 13 01 81 ff 23 30 11 00  "J1K1" 04 97 02 00 00  "L1" 04 67 80 42 00  00  ! return address to the stack. auipc x5, d. jalr x0, d(x5)
 "call_address " "r1"  10 97 00 00 00 93 80 40 01 13 01 81 ff 23 30 11 00  "S1" 04 67 00 09 00  00 ! return address to the stack. jr a
 "jump_address " "r1"  "S1" 04 93 02 39 00  08 93 f2 c2 ff 67 80 02 00  00                         ! addi x5, a, 3. andi x5, x5, -4. jr x5
 "return "  0c 83 30 01 00 13 01 81 00 67 80 00 00  00                                             ! ld x1, 0(x2). addi x2, x2, 8. jr x1

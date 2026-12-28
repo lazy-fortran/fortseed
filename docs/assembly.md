@@ -89,7 +89,7 @@ On x86-64, `t0` to `t7` are `r8` to `r15`. `divide`, `remainder`, shifts and com
 that A2 does not know, such as those for page tables, are written as bytes.
 
 On RISC-V with 64 bits (RV64IM), `t0` to `t7` are `x18` to `x25`. The instructions change `x1` and `x5` only. Instructions and names stand at multiples
-of 4, and A2 inserts zeros before them. Jumps and calls reach 1 MB in both directions, beyond that is an error. Division by zero gives -1 as quotient
+of 4, and A2 inserts zeros before them. Jumps and calls reach 2 GB in both directions. Division by zero gives -1 as quotient
 and `a` as remainder, where x86-64 stops the program.
 
 On ARM with 64 bits (AArch64), `t0` to `t7` are `x19` to `x26` and the stack pointer is `x28`, because the processor accepts `sp` as an
