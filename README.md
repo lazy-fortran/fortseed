@@ -107,4 +107,7 @@ Open:
 - `call` pushes the return address without the processor's own instruction on RISC-V and ARM64, which costs time and keeps A2 small.
 - One command that rebuilds everything and compares the hashes with published ones.
 
-MIT licence. Until December 2026 these files were part of FortOS, and their history came with them.
+Licensed under [MIT](LICENSE) or, as you like, under any other licence that the Open Source Initiative has approved, now or later, as long as the copyright notice stays. So every
+language that is built on this seed can use its usual licence. Whichever you choose, there is no warranty and no liability, as far as the law permits.
+
+Until December 2026 these files were part of FortOS, and their history came with them.
