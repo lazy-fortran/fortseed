@@ -55,11 +55,12 @@ program uses, `f0_runtime.a2` the few more of F0.
 | [linuxseed](https://github.com/lazy-fortran/linuxseed) | GCC 4.0.4 of ffc or cseed → GCC 15.3 → Linux 6.12 with musl and BusyBox | runs, build lists under the licences of these programs |
 | [goseed](https://github.com/lazy-fortran/goseed) | G1 → G2 → G3 → Go 1.5.4 → Go 1.27.5 | Go 1.27.5 is built from the seed, the same bytes as the official one |
 | [pyseed](https://github.com/lazy-fortran/pyseed) | Py2 | translates itself, for the [comparison of languages](https://github.com/lazy-fortran/seedbench) |
+| [luaseed](https://github.com/lazy-fortran/luaseed) | L1 → L2 → `lua` | L2 is built from the seed and translates itself. All of Lua is planned |
 | [passeed](https://github.com/lazy-fortran/passeed) | Pa1 → Pa2 … → Free Pascal | plan |
 | [adaseed](https://github.com/lazy-fortran/adaseed) | Ad1 → Ad2 … → GNAT | Ad2 translates itself |
 | [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 → R3 → rustc | rustc 1.100 and `cargo` are built from the seed on x86-64. rustc translates itself to the same bytes, also when the first one comes from the official rustc |
 
-A language gets a way of its own if its usual compiler needs itself. C++ grows from C, as GCC does. The programs behind Python, Lua, Perl or Ruby are written in C, so GCC builds them as usual.
+A language gets a way of its own if its usual compiler needs itself. C++ grows from C, as GCC does. For Lua and Python these will be ours. The programs behind Perl or Ruby are written in C, so GCC builds them as usual.
 
 Until its stage 1 exists, stage 2 is built by the usual compiler of its language. [FortOS](https://github.com/lazy-fortran/fortos), the operating system, needs fortseed and ffc only.
 
@@ -86,6 +87,8 @@ Until its stage 1 exists, stage 2 is built by the usual compiler of its language
    not carry these names.
 
 ## Plan
+
+[docs/plan.md](docs/plan.md) has the next languages and the common optimiser. This section is about the steps in this repository.
 
 Everything here may be redesigned completely: the number of steps, the languages of A1, A2 and F0, and their technique. Three things are fixed. The start is a program small enough to
 check by hand, the input of F0 is valid standard Fortran, and the four safety rules hold for the stages above. The aim is the smallest sum
