@@ -30,7 +30,7 @@ what the files here are made of.
 ## What is different here
 
 - The first readable language is a subset of ISO Fortran instead of C or Scheme.
-- Go, Rust, Ada and Python start directly from it, so that their way contains no C.
+- Go and Rust start directly from it, so that their way contains no C.
 - One assembler, written once in its own language, serves x86-64, RISC-V and ARM64.
 
 ## Origin of the files
