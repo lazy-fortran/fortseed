@@ -58,7 +58,7 @@ program uses, `f0_runtime.a2` the few more of F0.
 | [passeed](https://github.com/lazy-fortran/passeed) | Pa1 → Pa2 … → Free Pascal | plan |
 | [luaseed](https://github.com/lazy-fortran/luaseed) | L1 → L2 …, Lua in Lua | plan |
 | [adaseed](https://github.com/lazy-fortran/adaseed) | Ad1 → Ad2 …, Ada in Ada | Ad2 translates itself |
-| [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 → R3 → rustc | R3 is built from the seed, translates itself and rustc 1.54 with its standard library. Aim: rustc 1.100 |
+| [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 → R3 → rustc | rustc 1.100 and `cargo` are built from the seed on x86-64. rustc translates itself to the same bytes, also when the first one comes from the official rustc |
 
 Until its stage 1 exists, stage 2 is built by the usual compiler of its language. [FortOS](https://github.com/lazy-fortran/fortos), the operating system, needs fortseed and ffc only.
 

@@ -44,7 +44,7 @@ This was also measured, in December 2026. Compared were rows of three lines, wit
 |---|---|---|
 | cseed | M2-Planet, mrustc, live-bootstrap, TinyCC 0.9.27 | none |
 | goseed | the library and tools of Go 1.5.4 | 8, all declarations of `os` and `reflect` that programs rely on |
-| rustseed | rustc 1.54 with library, packages and `cargo` | 31, all declarations and short access functions of the interface `proc_macro` |
+| rustseed | rustc 1.100 with library, packages and `cargo` | 90, of which 80 are declarations and short access functions of the interfaces `proc_macro` and `panic_abort`, and 10 consist of common words such as `#[derive(Clone, Copy)]`. None is in R3 |
 
 Seed and starter share no more than 4 bytes in a row with hex0, except for the header of a program for Linux (41 bytes on x86-64, 55 on RISC-V), which the format prescribes. The comparison finds copied text. It does not
 find a rewritten idea.
