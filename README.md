@@ -107,7 +107,7 @@ Open:
 - `call` pushes the return address without the processor's own instruction on RISC-V and ARM64, which costs time and keeps A2 small.
 - One command that rebuilds everything and compares the hashes with published ones.
 
-Licensed under [MIT](LICENSE) or, as you like, under any other licence that the Open Source Initiative has approved, now or later, as long as the copyright notice stays. So every
+The licence is [MIT](LICENSE), as is usual for Fortran, unless you choose another one. You may take these files, as you like, under any other licence that the Open Source Initiative has approved, now or later, as long as the copyright notice stays. So every
 language that is built on this seed can use its usual licence.
 
 Until December 2026 these files were part of FortOS, and their history came with them.
