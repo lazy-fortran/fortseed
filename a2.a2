@@ -8,32 +8,66 @@
 ! t7 = memory:
 !        0   table of operations of the host
 !        8   pass, 0 or 1
-!       10   number of names
+!       10   number of names, times 10
 !       18   start of the present statement, for messages
+!       20   text
+!       28   names, found by hash: 10 bytes each, address of the text and position
+!       30   their greatest number, times 10, less 10
 !      188   operands 1, 2 and 3 of the present instruction, 8 bytes each: 8 times the digit "1", "2" or "3"
-!     1000   names, found by hash: 16 bytes each, address of the text and position
-!  1001000   text
 push t0
 copy t1 t0
-set t0 5001000
+set t0 1000
 load64 t1 t1 18
 call_address t1                  ! memory
 copy t7 t0
+add_number t0 100
+store64 t0 t7 20                 ! a text without a character
 pop t0
 store64 t0 t7 0
-copy t6 t7
-add_number t6 1001000
+set t5 0                         ! length of the text
+set t3 80000                     ! room for it
+:grow                            ! the text moves to twice the room
+copy t0 t3
+add t3 t0
+copy t0 t3
+add_number t0 2                  ! for the end
+call memory
+push t0
+load64 t0 t7 20
+copy t4 t0
+pop t0
+store64 t0 t7 20
+load64 t6 t7 20
+:move
+load8 t0 t4 0
+jump_is t0 0 read
+store8 t0 t6 0
+add_number t4 1
+add_number t6 1
+jump move
 :read
+copy t0 t3
+subtract t0 t5
+jump_is t0 0 grow
 load64 t1 t7 0
 load64 t1 t1 0
 call_address t1                  ! read byte
 jump_is t0 ffffffff read_done
 store8 t0 t6 0
+add_number t5 1
 add_number t6 1
 jump read
 :read_done                       ! the text ends with an end of line and a zero
 set t0 a
 store8 t0 t6 0
+copy t0 t3                       ! one name for 20 bytes of text, and as much room again behind the last hash
+call memory
+store64 t0 t7 28
+copy t0 t3
+set t2 1
+shift_right t0 t2
+add_number t0 fffffff0
+store64 t0 t7 30
 call pass
 set t0 1
 store64 t0 t7 8
@@ -44,9 +78,14 @@ load64 t1 t7 0
 load64 t1 t1 20
 call_address t1
 
+:memory                          ! t0 = address of t0 bytes, all zero
+load64 t1 t7 0
+load64 t1 t1 18
+call_address t1
+return
+
 :pass
-copy t6 t7
-add_number t6 1001000
+load64 t6 t7 20
 set t5 0
 :statement
 call blanks
@@ -95,9 +134,10 @@ jump_is_not t0 0 error           ! known already
 store64 t3 t1 0
 store64 t5 t1 8
 load64 t0 t7 10
-add_number t0 1
+add_number t0 10
 store64 t0 t7 10
-jump_outside_number t0 80000 error
+load64 t1 t7 30
+jump_outside t0 t1 error
 jump statement
 
 ! Instructions. A row of the table is the name with a space, then:
@@ -324,12 +364,13 @@ multiply t1 t2
 add t1 t0
 jump hash
 :hash_end
-set t2 7ffff
-and t1 t2
 set t2 10
 multiply t1 t2
-add t1 t7
-add_number t1 1000
+load64 t0 t7 30
+and t0 t1
+copy t1 t0
+load64 t0 t7 28
+add t1 t0
 push t4
 push t6
 :entry
