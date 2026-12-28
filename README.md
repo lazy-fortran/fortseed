@@ -17,7 +17,7 @@ make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RI
 make -j4 test ARCH=aarch64    # for another processor, with qemu-user
 ```
 
-The build needs `sed` and `xxd`, which turn the digits of the seed and the starter into bytes. The seed then checks both. The tests also need `gfortran` and the GNU assembler.
+The build needs `make`, `cat`, `cmp`, `sed` and a shell. The shell turns the digits of the seed and the starter into bytes, and the seed then checks both. The tests also need `gfortran` and the GNU assembler.
 
 ## Size
 
@@ -55,7 +55,7 @@ program uses, `f0_runtime.a2` the few more of F0.
 | [passeed](https://github.com/lazy-fortran/passeed) | Pa1 → Pa2 … → Free Pascal | plan |
 | [luaseed](https://github.com/lazy-fortran/luaseed) | L1 → L2 …, Lua in Lua | plan |
 | [adaseed](https://github.com/lazy-fortran/adaseed) | Ad1 → Ad2 …, Ada in Ada | Ad2 translates itself |
-| [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 … → rustc | R2 is built from the seed |
+| [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 → R3 → rustc | R3 is built from the seed, translates itself and rustc 1.54 with its standard library. Aim: rustc 1.100 |
 
 Until its stage 1 exists, stage 2 is built by the usual compiler of its language. [FortOS](https://github.com/lazy-fortran/fortos), the operating system, needs fortseed and ffc only.
 

@@ -13,7 +13,7 @@ all: $(B)/f0
 
 $(B)/starter $(B)/seed: $(B)/%: $(ARCH)/%.hex
 	@mkdir -p $(B)
-	sed 's/!.*//' $< | xxd -r -p > $@
+	for byte in $$(sed 's/!.*//' $<); do printf "\\$$(printf %o 0x$$byte)"; done > $@
 	chmod +x $@
 
 $(B)/seed-checked: $(B)/starter $(B)/seed
