@@ -3,6 +3,8 @@
 Compilers from a few bytes: a seed of 107 to 152 bytes, two assemblers and F0, a small Fortran compiler written in assembly. Every other language
 starts here and seeds itself, without C, unless the language is C.
 
+[Grow a compiler in your browser](https://lazy-fortran.github.io/seed/), or build C, Go and Rust with one command: [seed](https://github.com/lazy-fortran/seed).
+
 ```
 seed   pairs of hexadecimal digits → bytes                written in bytes
 A1     bytes, names and definitions                       written for the seed
@@ -105,7 +107,6 @@ Open:
 
 - A2 has no real numbers, no 16-bit and no unsigned operations, no vectors and no atomic operations. PyPy or a fast compiler needs some of them. ffc writes them as bytes today.
 - `call` pushes the return address without the processor's own instruction on RISC-V and ARM64, which costs time and keeps A2 small.
-- One command that rebuilds everything and compares the hashes with published ones.
 
 The licence is [MIT](LICENSE), as is usual for Fortran, unless you choose another one. You may take these files, as you like, under any other licence that the Open Source Initiative has approved, now or later, as long as the copyright notice stays. So every
 language that is built on this seed can use its usual licence.
