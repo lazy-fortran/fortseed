@@ -54,6 +54,7 @@ program uses, `f0_runtime.a2` the few more of F0.
 | [cseed](https://github.com/lazy-fortran/cseed) | C1 → C2 → C3 → GCC 4.0.4 → GCC 16.2 | GCC for C and C++ is built from the seed on x86-64 |
 | [linuxseed](https://github.com/lazy-fortran/linuxseed) | GCC 4.0.4 of ffc or cseed → GCC 15.3 → Linux 6.12 with musl and BusyBox | runs, build lists under the licences of these programs |
 | [goseed](https://github.com/lazy-fortran/goseed) | G1 → G2 → G3 → Go 1.5.4 → Go 1.27.5 | Go 1.27.5 is built from the seed, the same bytes as the official one |
+| [pyseed](https://github.com/lazy-fortran/pyseed) | Py2 | translates itself, for the [comparison of languages](https://github.com/lazy-fortran/seedbench) |
 | [passeed](https://github.com/lazy-fortran/passeed) | Pa1 → Pa2 … → Free Pascal | plan |
 | [adaseed](https://github.com/lazy-fortran/adaseed) | Ad1 → Ad2 … → GNAT | Ad2 translates itself |
 | [rustseed](https://github.com/lazy-fortran/rustseed) | R1 → R2 → R3 → rustc | rustc 1.100 and `cargo` are built from the seed on x86-64. rustc translates itself to the same bytes, also when the first one comes from the official rustc |
