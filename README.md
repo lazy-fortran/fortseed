@@ -110,7 +110,8 @@ Open:
 The licence is [MIT](LICENSE), as is usual for Fortran, unless you choose another one. You may take these files, as you like, under any other licence that the Open Source Initiative has approved, now or later, as long as the copyright notice stays. So every
 language that is built on this seed can use its usual licence.
 
-Until December 2026 these files were part of FortOS, and their history came with them.
+Until December 2026 these files were part of FortOS, and their history came with them. [Origin, prior art and licences](docs/origin.md) names the projects that did this before us, above all
+[stage0](https://github.com/oriansj/stage0-posix), [GNU Mes](https://www.gnu.org/software/mes/) and [live-bootstrap](https://github.com/fosslinux/live-bootstrap), what we took from them, and what the files here are made of.
 
 ## No warranty, no liability
 
