@@ -47,5 +47,7 @@ Order:
 1. ffc writes machine code directly from its intermediate language.
 2. Four things in ffc are solved: calls of C and assembly bypass the intermediate language, the stored library is A2 text, numbers with 16 bytes are calls of the runtime library, and two modules come from FortFront.
 3. The back end moves to its own repository together with its history. Nothing is copied before.
+   Done on 2026-12-29: [fortback](https://github.com/lazy-fortran/fortback), which ffc pins at a fixed commit.
+   Steps 1, 2 and 4 are now items of its [plan](https://github.com/lazy-fortran/fortback/blob/main/PLAN.md).
 4. The intermediate language learns what is missing: memory that does not overlap, independent iterations, alignment, local variables without an address, counted loops, properties of functions, places in the source, `volatile` and atomic access. For C also bit-fields, variable
    arguments, computed jumps and `setjmp`.
