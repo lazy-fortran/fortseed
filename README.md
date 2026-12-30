@@ -62,7 +62,7 @@ program uses, `f0_runtime.a2` the few more of F0.
 
 A language gets a way of its own if its usual compiler needs itself. C++ grows from C, as GCC does. For Lua and Python these will be ours. The programs behind Perl or Ruby are written in C, so GCC builds them as usual.
 
-Until its stage 1 exists, stage 2 is built by the usual compiler of its language. [FortOS](https://github.com/lazy-fortran/fortos), the operating system, needs fortseed and ffc only.
+Until its stage 1 exists, stage 2 is built by the usual compiler of its language. FortOS, the operating system, needs fortseed and ffc only.
 
 ### Rules for all of them
 

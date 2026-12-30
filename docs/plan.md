@@ -25,7 +25,7 @@ A finished tool has its usual name: `ffc`, `cc`, `gcc`, `g++`, `go`, `lua`, `pyt
 3. Every repository gets a list `steps`, with which FortOS builds it.
 4. What is downloaded has a fixed hash and is not stored in a repository.
 
-What this means for FortOS and its USB stick stands in the [roadmap of FortOS](https://github.com/lazy-fortran/fortos/blob/main/ROADMAP.md).
+What this means for FortOS and its USB stick stands in the roadmap of FortOS.
 
 ## Common optimiser
 
