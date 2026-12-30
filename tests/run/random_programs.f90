@@ -1,7 +1,7 @@
 ! Random programs, translated by F0 and by gfortran, must print the same: random_programs BUILD [SEED [NUMBER]]
 module random_text
   use, intrinsic :: iso_fortran_env, only: int64
-  use tools, only: newline, number_text
+  use fortseed_tools, only: newline, number_text
   implicit none
   private
   public :: indented, set_seed, statements
@@ -192,7 +192,7 @@ end module random_text
 
 program random_programs
   use random_text, only: set_seed, statements, indented
-  use tools, only: argument, build, fail, newline, next_processor, number_text, output_of, read_file, run, starter, work, write_file
+  use fortseed_tools, only: argument, build, fail, newline, next_processor, number_text, output_of, read_file, run, starter, work, write_file
   implicit none
   integer :: first, number, seed, compared
 

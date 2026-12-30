@@ -12,7 +12,7 @@ State of December 2026. Fortran, C, C++, Go and Rust run. The next ones, in this
 
 ## Which languages get a way of their own
 
-A compiler for the language is written in the language itself, an existing one or ours. C++ grows from C. Programs in C, such as the usual Lua and CPython, are built by our GCC. cseed has `make lua` and `make python` for them.
+A compiler for the language is written in the language itself, an existing one or ours. C++ grows from C. Programs in C, such as the usual Lua and CPython, are built by our GCC. cseed has `sh bootstrap.sh lua` and `python` for them.
 
 ## Names of commands
 

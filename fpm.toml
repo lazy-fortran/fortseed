@@ -1,7 +1,10 @@
 name = "fortseed"
 version = "0.1.0"
 license = "MIT"
-description = "Tests of the compilers from a few bytes. sh bootstrap.sh builds them, and the tests call it"
+description = "Tests of the compilers from a few bytes and of the languages that start with them. sh bootstrap.sh builds these compilers"
+
+[library]
+source-dir = "library"
 
 [build]
 auto-executables = false

@@ -1,7 +1,7 @@
 ! A2 against GNU as, all instructions. For RISC-V and ARM both write the same bytes. For x86-64 as chooses shorter forms of some numbers, so
 ! the bytes and the addresses of jumps differ, but both must disassemble to the same instructions.
 program instructions
-  use tools, only: build, fail, newline, next_processor, output_line, output_of, processor, run, starter, work
+  use fortseed_tools, only: build, fail, newline, next_processor, output_line, output_of, processor, run, starter, work
   implicit none
   integer :: status
 
