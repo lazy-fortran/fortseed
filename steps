@@ -1,4 +1,4 @@
-! From the seed to F0 inside FortOS, by its program for lists of steps. The Makefile does the same on Linux
+! From the seed to F0 inside FortOS, by its program for lists of steps. bootstrap.sh does the same on Linux
 translate bin/a1 seed x86_64/a1.hex
 translate bin/a2 a1 x86_64/instructions.a1 a2.a2 x86_64/table.a2
 translate bin/a2 a2 a2.a2 x86_64/table.a2
