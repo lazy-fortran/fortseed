@@ -13,15 +13,15 @@ implicit-external = true
 
 [[test]]
 name = "programs"
-source-dir = "tests"
+source-dir = "tests/run"
 main = "programs.f90"
 
 [[test]]
 name = "instructions"
-source-dir = "tests"
+source-dir = "tests/run"
 main = "instructions.f90"
 
 [[test]]
 name = "random_programs"
-source-dir = "tests"
+source-dir = "tests/run"
 main = "random_programs.f90"

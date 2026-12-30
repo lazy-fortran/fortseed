@@ -45,7 +45,8 @@ contains
     character(len=*), intent(in) :: source, suffix
     character(len=:), allocatable :: message
     integer :: status
-    if (suffix == 'f90') then                        ! F0 leaves wrong arguments and unknown procedures to A2, which then misses a name
+    if (suffix == 'f90') then
+      ! F0 leaves wrong arguments and unknown procedures to A2, which then misses a name
       message = output_of('{ '//starter//build//'/f0 < '//source//' && '// &
                           'cat f0_runtime.a2 runtime.a2; } 2>&1 > '// &
                           work//'/text && '//starter//build//'/a2 < '//work//'/text 2>&1 > /dev/null', status)
