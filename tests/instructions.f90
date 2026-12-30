@@ -34,9 +34,9 @@ contains
     character(len=*), intent(in) :: name
     character(len=:), allocatable :: text
     character(len=*), parameter :: tab = '\t'
-    call run('objdump -D -b binary -m i386:x86-64 -M intel '//work//'/'//name//" | sed -n 's/^ *[0-9a-f]*:"//tab//'[0-9a-f ]*'//tab// &
-      "//p' | sed -E 's/^(j[a-z]+|call) +0x[0-9a-f]+/\1 NAME/; s/rip[+-]0x[0-9a-f]+\].*/rip NAME]/; s/[+]riz[*]1//; s/ +/ /g; s/ $//' > "// &
-      work//'/'//name//'.list')
+    call run('objdump -D -b binary -m i386:x86-64 -M intel '//work//'/'//name//" | sed -n 's/^ *[0-9a-f]*:"//tab// &
+             '[0-9a-f ]*'//tab//"//p' | sed -E 's/^(j[a-z]+|call) +0x[0-9a-f]+/\1 NAME/; "// &
+             "s/rip[+-]0x[0-9a-f]+\].*/rip NAME]/; s/[+]riz[*]1//; s/ +/ /g; s/ $//' > "//work//'/'//name//'.list')
     text = output_of('cat '//work//'/'//name//'.list')
   end function list
 
