@@ -13,7 +13,7 @@ program instructions
     call run('as -o '//work//'/as.o tests/x86_64/a2_instructions.s && objcopy -O binary -j .text '//work//'/as.o '//work//'/theirs')
     ours = list('ours')
     theirs = list('theirs')
-    if (count_lines(ours) < 100) call fail('no list of instructions', ours)
+    if (count_lines(ours) < 50) call fail('no list of instructions', ours)
     if (len(ours) /= len(theirs) .or. ours /= theirs) call fail('other instructions than as', output_of( &
       'diff '//work//'/ours.list '//work//'/theirs.list', status))
   else

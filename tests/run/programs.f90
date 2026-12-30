@@ -20,7 +20,7 @@ program programs
     count = count + 1
   end do
   if (count < 3) call fail('no test programs')
-  write (*, '(a)') number_text(count)//' programs passed on '//output_line('basename '//build)
+  write (*, '(a)') number_text(count)//' programs passed on '//build(index(build, '/', back=.true.) + 1:)
   call finish()
 
 contains
