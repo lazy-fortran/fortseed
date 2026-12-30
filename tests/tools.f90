@@ -4,10 +4,10 @@ module tools
   use, intrinsic :: iso_fortran_env, only: int64, output_unit
   implicit none
   private
-  public :: argument, begin, fail, finish, number_text, output_of, read_file, run, variable, write_file
+  public :: argument, begin, output_line, fail, finish, number_text, output_of, read_file, run, variable, write_file
 
   character(len=*), parameter, public :: newline = achar(10)
-  character(len=:), allocatable, public, protected :: build, work
+  character(len=:), allocatable, public, protected :: build, work, starter
 
   interface
     function getpid() bind(c, name='getpid') result(process)
@@ -18,9 +18,19 @@ module tools
 
 contains
 
-  ! The folder build with the programs, from the first word of the command line, and a new folder work inside
+  ! The folder build with the programs, from the first word of the command line, and a new folder work inside. Without it bootstrap.sh
+  ! builds them for the processor ARCH. The command to run them is in RUN, or bootstrap.sh has chosen it
   subroutine begin()
-    build = output_line('realpath '//quoted(argument(1)))
+    character(len=:), allocatable :: processor
+    if (command_argument_count() > 0) then
+      build = output_line('realpath '//quoted(argument(1)))
+    else
+      processor = variable('ARCH', output_line('uname -m | sed s/arm64/aarch64/'))
+      call run('sh bootstrap.sh '//processor)
+      build = output_line('realpath build/'//processor)
+    end if
+    starter = variable('RUN', '')//' '
+    if (starter == '') starter = output_line('cat '//quoted(build//'/run'))//' '
     work = output_line('mktemp -d '//quoted(build//'/test.XXXXXX'))
   end subroutine begin
 

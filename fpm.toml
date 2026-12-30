@@ -1,0 +1,27 @@
+name = "fortseed"
+version = "0.1.0"
+license = "MIT"
+description = "Tests of the compilers from a few bytes. sh bootstrap.sh builds them, and the tests call it"
+
+[build]
+auto-executables = false
+auto-tests = false
+auto-examples = false
+
+[fortran]
+implicit-external = true
+
+[[test]]
+name = "programs"
+source-dir = "tests"
+main = "programs.f90"
+
+[[test]]
+name = "instructions"
+source-dir = "tests"
+main = "instructions.f90"
+
+[[test]]
+name = "random_programs"
+source-dir = "tests"
+main = "random_programs.f90"
