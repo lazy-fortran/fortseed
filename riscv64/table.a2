@@ -24,12 +24,20 @@
 
 ! Instructions, as a2.a2 describes the rows. a and b are registers, n is a number, d a name
 :table
-! Values
+! The most frequent ones first, as A2 looks through the table from its beginning
 "set " "r1s2"  "D1I2" 04 13 09 00 00  00                                                          ! addi a, x0, n
 "set " "r1m2"  "D1U2V2" 04 37 09 00 00  "D1S1I2" 04 1b 09 09 00  00                               ! lui a, n. addiw a, a, n
 "set " "r1w2"  04 97 02 00 00  "D1" 04 03 e9 82 01  08 83 a2 c2 01 93 92 02 02  "D1S1" 04 33 09 59 00  04 6f 00 c0 00  "W2" 08 00 00 00 00 00 00 00 00  00  ! the number stands behind the instructions, which load both halves
+"push " "r1"  04 13 01 81 ff  "T1" 04 23 30 21 01  00                                             ! addi x2, x2, -8. sd a, 0(x2)
+"load64 " "r1r2n3"  "U3V3" 04 b7 02 00 00  "T2" 04 b3 82 22 01  "D1I3" 04 03 b9 02 00  00         ! lui x5, n. add x5, x5, b. ld a, n(x5)
+"store64 " "r1r2n3"  "U3V3" 04 b7 02 00 00  "T2" 04 b3 82 22 01  "T1P3Q3" 04 23 b0 22 01  00      ! lui x5, n. add x5, x5, b. sd a, n(x5)
+"pop " "r1"  "D1" 04 03 39 01 00  04 13 01 81 00  00                                              ! ld a, 0(x2). addi x2, x2, 8
 "copy " "r1r2"  "D1S2" 04 13 09 09 00  00                                                         ! mv a, b
+"add_number " "r1n2"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "D1S1" 04 33 09 59 00  00       ! lui x5, n. addiw x5, x5, n. add a, a, x5
+"jump " "d1"  "J1K1" 04 97 02 00 00  "L1" 04 67 80 42 00  00  ! auipc x5, d. jalr x0, d(x5)
 "add " "r1r2"  "D1S1T2" 04 33 09 29 01  00                                                        ! add a, a, b
+"call " "d1"  10 97 00 00 00 93 80 80 01 13 01 81 ff 23 30 11 00  "J1K1" 04 97 02 00 00  "L1" 04 67 80 42 00  00  ! return address to the stack. auipc x5, d. jalr x0, d(x5)
+! Other values
 "subtract " "r1r2"  "D1S1T2" 04 33 09 29 41  00                                                   ! sub a, a, b
 "multiply " "r1r2"  "D1S1T2" 04 33 09 29 03  00                                                   ! mul a, a, b
 "divide " "r1r2"  "D1S1T2" 04 33 49 29 03  00                                                     ! div a, a, b
@@ -40,7 +48,6 @@
 "shift_left " "r1r2"  "D1S1T2" 04 33 19 29 01  00                                                 ! sll a, a, b
 "shift_right " "r1r2"  "D1S1T2" 04 33 59 29 01  00                                                ! srl a, a, b
 "shift_right_signed " "r1r2"  "D1S1T2" 04 33 59 29 41  00                                         ! sra a, a, b
-"add_number " "r1n2"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "D1S1" 04 33 09 59 00  00       ! lui x5, n. addiw x5, x5, n. add a, a, x5
 "extend32 " "r1"  "D1S1" 04 1b 09 09 00  00                                                       ! addiw a, a, 0
 ! Comparison: a becomes 1 or 0
 "equal " "r1r2"  "D1S1T2" 04 33 49 29 01  "D1S1" 04 13 39 19 00  00                               ! xor a, a, b. sltiu a, a, 1
@@ -49,13 +56,10 @@
 ! Memory
 "load8 " "r1r2n3"  "U3V3" 04 b7 02 00 00  "T2" 04 b3 82 22 01  "D1I3" 04 03 c9 02 00  00          ! lui x5, n. add x5, x5, b. lbu a, n(x5)
 "load32 " "r1r2n3"  "U3V3" 04 b7 02 00 00  "T2" 04 b3 82 22 01  "D1I3" 04 03 a9 02 00  00         ! lui x5, n. add x5, x5, b. lw a, n(x5)
-"load64 " "r1r2n3"  "U3V3" 04 b7 02 00 00  "T2" 04 b3 82 22 01  "D1I3" 04 03 b9 02 00  00         ! lui x5, n. add x5, x5, b. ld a, n(x5)
 "store8 " "r1r2n3"  "U3V3" 04 b7 02 00 00  "T2" 04 b3 82 22 01  "T1P3Q3" 04 23 80 22 01  00       ! lui x5, n. add x5, x5, b. sb a, n(x5)
 "store32 " "r1r2n3"  "U3V3" 04 b7 02 00 00  "T2" 04 b3 82 22 01  "T1P3Q3" 04 23 a0 22 01  00      ! lui x5, n. add x5, x5, b. sw a, n(x5)
-"store64 " "r1r2n3"  "U3V3" 04 b7 02 00 00  "T2" 04 b3 82 22 01  "T1P3Q3" 04 23 b0 22 01  00      ! lui x5, n. add x5, x5, b. sd a, n(x5)
 "address " "r1d2"  "D1" 04 17 09 00 00  "S1" 04 83 22 09 01  "D1S1" 04 33 09 59 00  04 6f 00 80 00  "R2" 04 10 00 00 00  00  ! auipc a, 0. the distance stands behind the instructions. add a, a, x5
 ! Jumps and calls. A condition is turned round and jumps over the jump
-"jump " "d1"  "J1K1" 04 97 02 00 00  "L1" 04 67 80 42 00  00  ! auipc x5, d. jalr x0, d(x5)
 "jump_equal " "r1r2d3"  "S1T2" 04 63 16 29 01  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! bne a, b, +12. auipc x5, d. jalr x0, d(x5)
 "jump_not_equal " "r1r2d3"  "S1T2" 04 63 06 29 01  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! beq a, b, +12. auipc x5, d. jalr x0, d(x5)
 "jump_less " "r1r2d3"  "S1T2" 04 63 56 29 01  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! bge a, b, +12. auipc x5, d. jalr x0, d(x5)
@@ -64,13 +68,10 @@
 "jump_outside_number " "r1n2d3"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "S1" 04 63 66 59 00  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! lui x5, n. addiw x5, x5, n. bltu a, x5, +12. auipc x5, d. jalr x0, d(x5)
 "jump_is " "r1n2d3"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "S1" 04 63 16 59 00  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! lui x5, n. addiw x5, x5, n. bne a, x5, +12. auipc x5, d. jalr x0, d(x5)
 "jump_is_not " "r1n2d3"  "U2V2" 04 b7 02 00 00  "I2" 04 9b 82 02 00  "S1" 04 63 06 59 00  "J3K3" 04 97 02 00 00  "L3" 04 67 80 42 00  00  ! lui x5, n. addiw x5, x5, n. beq a, x5, +12. auipc x5, d. jalr x0, d(x5)
-"call " "d1"  10 97 00 00 00 93 80 80 01 13 01 81 ff 23 30 11 00  "J1K1" 04 97 02 00 00  "L1" 04 67 80 42 00  00  ! return address to the stack. auipc x5, d. jalr x0, d(x5)
 "call_address " "r1"  10 97 00 00 00 93 80 40 01 13 01 81 ff 23 30 11 00  "S1" 04 67 00 09 00  00 ! return address to the stack. jr a
 "jump_address " "r1"  "S1" 04 93 02 39 00  08 93 f2 c2 ff 67 80 02 00  00                         ! addi x5, a, 3. andi x5, x5, -4. jr x5
 "return "  0c 83 30 01 00 13 01 81 00 67 80 00 00  00                                             ! ld x1, 0(x2). addi x2, x2, 8. jr x1
 ! Stack
-"push " "r1"  04 13 01 81 ff  "T1" 04 23 30 21 01  00                                             ! addi x2, x2, -8. sd a, 0(x2)
-"pop " "r1"  "D1" 04 03 39 01 00  04 13 01 81 00  00                                              ! ld a, 0(x2). addi x2, x2, 8
 "stack_to " "r1"  "D1" 04 13 09 01 00  00                                                         ! mv a, x2
 "stack_from " "r1"  "S1" 04 13 01 09 00  00                                                       ! mv x2, a
 "reserve " "n1"  "U1V1" 04 b7 02 00 00  "I1" 04 9b 82 02 00  04 33 01 51 40  00                   ! lui x5, n. addiw x5, x5, n. sub x2, x2, x5
