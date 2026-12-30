@@ -4,10 +4,10 @@ module tools
   use, intrinsic :: iso_fortran_env, only: int64, output_unit
   implicit none
   private
-  public :: argument, begin, fail, finish, number_text, output_of, read_file, run, variable, write_file
+  public :: argument, next_processor, output_line, fail, finish, number_text, output_of, read_file, run, variable, write_file
 
   character(len=*), parameter, public :: newline = achar(10)
-  character(len=:), allocatable, public, protected :: build, work
+  character(len=:), allocatable, public, protected :: build, work, starter, processor
 
   interface
     function getpid() bind(c, name='getpid') result(process)
@@ -18,14 +18,50 @@ module tools
 
 contains
 
-  ! The folder build with the programs, from the first word of the command line, and a new folder work inside
-  subroutine begin()
-    build = output_line('realpath '//quoted(argument(1)))
+  ! For each processor that this computer has or emulates, or for the one in ARCH: builds the programs with bootstrap.sh and makes the
+  ! folder `work`. Or once for the folder with programs that the first word of the command line names, which RUN runs
+  function next_processor() result(answer)
+    logical :: answer
+    integer, save :: number = 0
+    character(len=*), parameter :: known(3) = [character(len=7) :: 'x86_64', 'aarch64', 'riscv64']
+    if (allocated(work)) call finish()
+    answer = command_argument_count() == 0
+    if (.not. answer) then
+      number = number + 1
+      answer = number == 1
+      if (.not. answer) return
+      build = output_line('realpath '//quoted(argument(1)))
+      starter = variable('RUN', '')//' '
+    else
+      do
+        number = number + 1
+        answer = number <= size(known)
+        if (.not. answer) return
+        processor = trim(known(number))
+        if (is_usable()) exit
+      end do
+      call run('sh bootstrap.sh '//processor)
+      build = output_line('realpath build/'//processor)
+      starter = output_line('cat '//quoted(build//'/run'))//' '
+    end if
     work = output_line('mktemp -d '//quoted(build//'/test.XXXXXX'))
-  end subroutine begin
+  end function next_processor
+
+  function is_usable() result(answer)
+    logical :: answer
+    integer :: status
+    character(len=:), allocatable :: ignored
+    if (variable('ARCH', '') /= '') then
+      answer = variable('ARCH', '') == processor
+    else
+      ignored = output_of('test "$(uname -m | sed s/arm64/aarch64/)" = '//processor//' || command -v qemu-'//processor, status)
+      answer = status == 0
+    end if
+  end function is_usable
 
   subroutine finish()
     call execute_command_line('rm -rf '//quoted(work))
+    deallocate (work)
   end subroutine finish
 
   function argument(number) result(word)

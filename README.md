@@ -15,11 +15,13 @@ F0     subset of Fortran → A2                             written in A2
 A starter runs these programs under Linux. It is the only file that knows Linux.
 
 ```sh
-make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64)
-make -j4 test ARCH=aarch64    # for another processor, with qemu-user
+sh bootstrap.sh               # for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64), into build/x86_64
+sh bootstrap.sh aarch64       # for another processor, with qemu-user
+fo test                       # tests this processor and all others that qemu-user runs here
 ```
 
-The build needs `make`, `cat`, `cmp`, `sed` and a shell. The shell turns the digits of the seed and the starter into bytes, and the seed then checks both. The tests also need `gfortran` and the GNU assembler.
+The build takes less than a second and needs a shell with `cat`, `cmp`, `cksum` and `sed`. The shell turns the digits of the seed and the starter into bytes, and the seed then checks both. The tests are
+written in Fortran and need `gfortran`, the GNU assembler and [fo](https://github.com/lazy-fortran/fo) or fpm.
 
 ## Size
 
@@ -74,8 +76,8 @@ Until its stage 1 exists, stage 2 is built by the usual compiler of its language
    never freed. The full safety of a language belongs in its last stage.
 6. Existing compilers such as TinyCC, Go or Free Pascal are downloaded with a hash and never stored.
 7. A stage that becomes a full compiler gets a name of its own, like ffc.
-8. A repository contains its own language only: compilers, tools and test programs in C for cseed, in Go for goseed, and so on. Exceptions are stage 1 and the Makefile.
-   There are no scripts. Tools of fortseed are written in Fortran, the only language that it contains besides its assembly.
+8. A repository contains its own language only: compilers, tools and test programs in C for cseed, in Go for goseed, and so on. Exceptions are stage 1, `fpm.toml` and `bootstrap.sh`.
+   There are no other scripts. Tools of fortseed are written in Fortran, the only language that it contains besides its assembly.
 
 ### Licences and names
 

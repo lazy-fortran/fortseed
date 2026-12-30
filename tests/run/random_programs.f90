@@ -192,25 +192,22 @@ end module random_text
 
 program random_programs
   use random_text, only: set_seed, statements, indented
-  use tools, only: argument, begin, build, fail, finish, newline, number_text, output_of, read_file, run, variable, work, write_file
+  use tools, only: argument, build, fail, newline, next_processor, number_text, output_of, read_file, run, starter, work, write_file
   implicit none
-  character(len=:), allocatable :: starter
   integer :: first, number, seed, compared
 
-  call begin()
-  starter = variable('RUN', '')//' '
   first = 1
   number = 5
   if (command_argument_count() > 1) first = number_of(argument(2))
   if (command_argument_count() > 2) number = number_of(argument(3))
-  compared = 0
-  do seed = first, first + number - 1
-    call compare()
+  do while (next_processor())
+    compared = 0
+    do seed = first, first + number - 1
+      call compare()
+    end do
+    if (compared == 0) call fail('no program was valid')
+    write (*, '(a)') 'random programs: '//number_text(compared)//' of '//number_text(number)//' valid, all as with gfortran'
   end do
-  if (compared == 0) call fail('no program was valid')
-  write (*, '(a)') 'random programs: '//number_text(compared)//' of '//number_text(number)// &
-    ' valid, all as with gfortran'
-  call finish()
 
 contains
 

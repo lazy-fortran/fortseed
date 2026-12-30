@@ -24,7 +24,7 @@ all: $(B)/$(STAGE)
 .DELETE_ON_ERROR:
 
 $(S)/f0:
-	+$(MAKE) -C $(FORTSEED) ARCH=$(ARCH) all
+	sh $(FORTSEED)/bootstrap.sh $(ARCH)
 
 ifneq ($(FIRST),)
 FIRST_SOURCES := $(FORTSEED)/first_stage.f90 $(FORTSEED)/small_language.f90 $(FIRST).f90

@@ -1,0 +1,65 @@
+name = "fortseed"
+version = "0.1.0"
+license = "MIT"
+description = "Tests of the compilers from a few bytes. sh bootstrap.sh builds them, and the tests call it"
+
+[build]
+auto-executables = false
+auto-tests = false
+auto-examples = false
+
+[fortran]
+implicit-external = true
+
+[[test]]
+name = "programs"
+source-dir = "tests/run"
+main = "programs.f90"
+
+[[test]]
+name = "instructions"
+source-dir = "tests/run"
+main = "instructions.f90"
+
+[[test]]
+name = "random_programs"
+source-dir = "tests/run"
+main = "random_programs.f90"
+
+# fo reuses a passed test only while these stay the same
+[[extra.fo.inputs]]
+path = "tests"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "x86_64"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "aarch64"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "riscv64"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "bootstrap.sh"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "a2.a2"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "f0.a2"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "f0_runtime.a2"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "runtime.a2"
+kind = "file"
+role = "test-fixture"
