@@ -1,10 +1,10 @@
-! Files and processes for the tests. They run on Linux and use its shell.
-module tools
+! Files and processes for the tests of this repository and of the languages. They run on Linux and use its shell.
+module fortseed_tools
   use, intrinsic :: iso_c_binding, only: c_int
   use, intrinsic :: iso_fortran_env, only: int64, output_unit
   implicit none
   private
-  public :: argument, next_processor, output_line, fail, finish, number_text, output_of, read_file, run, variable, write_file
+  public :: argument, next_processor, output_line, fail, finish, number_text, output_of, quoted, read_file, run, runs, variable, write_file
 
   character(len=*), parameter, public :: newline = achar(10)
   character(len=:), allocatable, public, protected :: build, work, starter, processor
@@ -137,6 +137,14 @@ contains
     if (status /= 0) call fail('status '//number_text(status)//' of '//command)
   end subroutine run
 
+  logical function runs(command)
+    character(len=*), intent(in) :: command
+    integer :: status
+
+    call execute_command_line(command, exitstat=status)
+    runs = status == 0
+  end function runs
+
   ! What a command writes. Without status it has to end with 0.
   function output_of(command, status) result(output)
     character(len=*), intent(in) :: command
@@ -189,4 +197,4 @@ contains
     write (buffer, '(i0)') number
     text = trim(buffer)
   end function number_text
-end module tools
+end module fortseed_tools

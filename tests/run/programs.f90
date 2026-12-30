@@ -5,7 +5,7 @@
 !   rejected_NAME.*   has to be rejected with status 1, and the offending text shown
 !   stopped_NAME.f90  has to stop with status 2 and a message
 program programs
-  use tools, only: build, fail, newline, next_processor, number_text, output_line, output_of, processor, read_file, &
+  use fortseed_tools, only: build, fail, newline, next_processor, number_text, output_line, output_of, processor, read_file, &
                    run, starter, work
   implicit none
   character(len=:), allocatable :: names
