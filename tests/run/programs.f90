@@ -5,23 +5,24 @@
 !   rejected_NAME.*   has to be rejected with status 1, and the offending text shown
 !   stopped_NAME.f90  has to stop with status 2 and a message
 program programs
-  use tools, only: begin, build, fail, finish, newline, number_text, output_line, output_of, read_file, run, starter, work
+  use tools, only: build, fail, newline, next_processor, number_text, output_line, output_of, processor, read_file, &
+                   run, starter, work
   implicit none
   character(len=:), allocatable :: names
   integer :: count, length
 
-  call begin()
-  names = output_of('ls tests/a1/*.a1 tests/a2/*.a2 tests/f0/*.f90; ls tests/$(basename '//build//')/a2/*.a2 2> /dev/null || true')
-  count = 0
-  do while (len(names) > 0)
-    length = index(names, newline)
-    call test(names(:length - 1))
-    names = names(length + 1:)
-    count = count + 1
+  do while (next_processor())
+    names = output_of('ls tests/a1/*.a1 tests/a2/*.a2 tests/f0/*.f90; ls tests/'//processor//'/a2/*.a2 2> /dev/null || true')
+    count = 0
+    do while (len(names) > 0)
+      length = index(names, newline)
+      call test(names(:length - 1))
+      names = names(length + 1:)
+      count = count + 1
+    end do
+    if (count < 3) call fail('no test programs')
+    write (*, '(a)') number_text(count)//' programs passed on '//processor
   end do
-  if (count < 3) call fail('no test programs')
-  write (*, '(a)') number_text(count)//' programs passed on '//build(index(build, '/', back=.true.) + 1:)
-  call finish()
 
 contains
 

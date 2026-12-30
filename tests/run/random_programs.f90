@@ -1,7 +1,7 @@
 ! Random programs, translated by F0 and by gfortran, must print the same: random_programs BUILD [SEED [NUMBER]]
 module random_text
   use, intrinsic :: iso_fortran_env, only: int64
-  use tools, only: newline, number_text
+  use tools, only: argument, build, fail, newline, next_processor, number_text, output_of, read_file, run, starter, work, write_file
   implicit none
   private
   public :: indented, set_seed, statements
@@ -192,24 +192,22 @@ end module random_text
 
 program random_programs
   use random_text, only: set_seed, statements, indented
-  use tools, only: argument, begin, build, fail, finish, newline, number_text, output_of, read_file, run, starter, work, &
-                   write_file
+  use tools, only: argument, build, fail, newline, next_processor, number_text, output_of, read_file, run, starter, work, write_file
   implicit none
   integer :: first, number, seed, compared
 
-  call begin()
   first = 1
   number = 5
   if (command_argument_count() > 1) first = number_of(argument(2))
   if (command_argument_count() > 2) number = number_of(argument(3))
-  compared = 0
-  do seed = first, first + number - 1
-    call compare()
+  do while (next_processor())
+    compared = 0
+    do seed = first, first + number - 1
+      call compare()
+    end do
+    if (compared == 0) call fail('no program was valid')
+    write (*, '(a)') 'random programs: '//number_text(compared)//' of '//number_text(number)//' valid, all as with gfortran'
   end do
-  if (compared == 0) call fail('no program was valid')
-  write (*, '(a)') 'random programs: '//number_text(compared)//' of '//number_text(number)// &
-    ' valid, all as with gfortran'
-  call finish()
 
 contains
 
