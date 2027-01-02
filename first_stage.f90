@@ -8,7 +8,7 @@ module first_stage
   external :: get_byte, put_byte, put_error_byte
 
   ! The source: the words of the language, then the program, then two negative numbers
-  integer, parameter :: line_end = 10, quote = 39, source_limit = 4000000
+  integer, parameter :: line_end = 10, quote = 39, source_limit = 8000000
   integer :: source(source_limit), length
   integer :: at, line                            ! the next character and its line. Later line belongs to the present token
 
@@ -18,13 +18,13 @@ module first_stage
 
   ! Tokens. The kind of symbols is c + 256 for the character c, c + 256 + 256*d for two characters
   integer, parameter :: k_end = 0, k_line = 1, k_name = 2, k_text = 3, k_number = 4
-  integer, parameter :: token_limit = 1500000
+  integer, parameter :: token_limit = 3000000
   integer :: tokens, token_kind(token_limit), token_value(token_limit), token_line(token_limit)
   integer :: token, kind, value                  ! the present one. value: a number, or the number of the name or text
   logical :: taken                               ! result of take
 
   integer :: labels
-  integer, parameter :: line_limit = 100000
+  integer, parameter :: line_limit = 200000
   logical :: line_checked(line_limit)            ! a check of this line can stop the program
 
 contains
